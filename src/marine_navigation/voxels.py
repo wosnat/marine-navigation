@@ -64,3 +64,20 @@ def load_types(scores: bool = True) -> xr.Dataset:
         sc = xr.open_dataset(SCORES_FILE)
         ds = xr.merge([ds, sc], combine_attrs="override")
     return ds
+
+
+def voxel_matrix(ds: xr.Dataset, variables: list[str] = VARS_C):
+    """Voxel table as used by notebook 10: complete voxels only, z-scored by volume weight.
+
+    Returns ``X`` (n_voxels x n_vars, float32), ``idx`` (flat indices into the
+    (month, depth, lat, lon) cube), ``w`` (volume weights), ``mu`` and ``sd``.
+    """
+    shape = tuple(ds.sizes[d] for d in DIMS)
+    vals = [ds[v].transpose(*DIMS).values.ravel() for v in variables]
+    idx = np.flatnonzero(np.all([np.isfinite(a) for a in vals], axis=0))
+    _, z_i, y_i, _ = np.unravel_index(idx, shape)
+    w = np.cos(np.deg2rad(ds.lat.values))[y_i] * layer_thickness(ds.depth.values)[z_i]
+    X = np.stack([a[idx] for a in vals], axis=1).astype("float64")
+    mu = np.average(X, axis=0, weights=w)
+    sd = np.sqrt(np.average((X - mu) ** 2, axis=0, weights=w))
+    return ((X - mu) / sd).astype("float32"), idx, w, mu, sd
