@@ -23,6 +23,10 @@ MAX_DEPTH = 800.0                                   # monthly nutrients stop at 
 LABEL = {"T": "Temperature", "S": "Salinity", "AOU": "AOU",
          "NO3": "Nitrate", "PO4": "Phosphate", "SiO4": "Silicate"}
 DIMS = ("month", "depth", "lat", "lon")
+# A voxel is borderline when its second-nearest type centre is less than ~11% farther than
+# its own: margin = 1 - d(nearest)/d(second) < BORDERLINE_MARGIN. About 10% of the volume;
+# about half of these voxels change type under small changes to the method.
+BORDERLINE_MARGIN = 0.1
 
 
 def layer_thickness(depth: np.ndarray) -> np.ndarray:
@@ -48,6 +52,9 @@ def load_cube() -> xr.Dataset:
 
 def load_types(scores: bool = True) -> xr.Dataset:
     """Water-type labels (1..K, NaN outside the ocean), plus margins and reliability scores.
+
+    ``type`` is the assigned type, ``type2`` the second-nearest, ``borderline`` is 1 where
+    margin < BORDERLINE_MARGIN; ``type_<variant>`` are the comparison fits.
 
     Labels come from the committed ``TYPES_FILE``; scores from ``SCORES_FILE``, which
     notebook 10 writes (needs the monthly cube, so it is not in git).

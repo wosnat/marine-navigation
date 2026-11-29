@@ -16,7 +16,7 @@
 #
 # - **Leave one out** (`no_<var>`): how much the types change when one variable is dropped.
 #   Large change = the variable carries information the others don't.
-# - **Reduced sets** (`TS`, `TS_AOU`): what nutrients and AOU add on top of T and S.
+# - **Reduced sets** (`no_NO3_PO4`, `TS_AOU`, `TS`): what N+P together, all nutrients, and AOU add.
 # - **Choices** (`per_level`, `reliable_fit`): sensitivity to weighting and to gap-filled data.
 
 # %%
@@ -52,7 +52,7 @@ t = types_ds["type"]
 variants.round(3)
 
 # %%
-order = [f"no_{v}" for v in vx.VARS_C] + ["TS_AOU", "TS", "per_level", "reliable_fit"]
+order = [f"no_{v}" for v in vx.VARS_C] + ["no_NO3_PO4", "TS_AOU", "TS", "per_level", "reliable_fit"]
 d = variants.loc[order]
 fig, ax = plt.subplots(figsize=(8, 4))
 y = np.arange(len(d))
@@ -60,7 +60,7 @@ ax.barh(y, d["volume with same type"] * 100, color=SERIES[0], height=0.6)
 for yi, v in zip(y, d["volume with same type"]):
     ax.text(v * 100 + 1, yi, f"{v:.0%}", va="center", color=TEXT2, fontsize=8)
 ax.set_yticks(y, d.index); ax.invert_yaxis(); ax.set_xlim(0, 105)
-ax.axhline(5.5, color=TEXT2, lw=0.6); ax.axhline(7.5, color=TEXT2, lw=0.6)
+ax.axhline(6.5, color=TEXT2, lw=0.6); ax.axhline(8.5, color=TEXT2, lw=0.6)
 ax.set_xlabel("volume with the same type as the main clustering (%)")
 ax.set_title("How much each variant changes the water types", loc="left")
 save(fig, "13_variant_agreement")
@@ -137,3 +137,38 @@ for v in ["AOU", "NO3", "PO4", "SiO4"]:
                      "type changes when dropped": float((changed * wv).where(m).sum()) / wsum if wsum else np.nan})
 rel_bands = pd.DataFrame(rows)
 rel_bands.pivot(index="reliability band", columns="variable", values=["volume share", "type changes when dropped"]).round(3)
+
+# %% [markdown]
+# ## Are borderline voxels the ones that change?
+# Margin = 1 − d(nearest)/d(second nearest). If small margins predict type changes under the
+# variants, the `borderline` flag marks the uncertain assignments, and when a voxel changes
+# type it should usually move to its `type2`.
+
+# %%
+tv = t.values.ravel()
+okv = np.isfinite(tv)
+wb = np.broadcast_to(wv.transpose("depth", "lat").values[None, :, :, None], t.shape).ravel()[okv]
+margin = types_ds["margin"].values.ravel()[okv]
+t2 = types_ds["type2"].values.ravel()[okv]
+tv = tv[okv]
+mbins = [0, 0.05, vx.BORDERLINE_MARGIN, 0.2, 0.3, 0.5, 1.01]
+mb = np.digitize(margin, mbins) - 1
+rows = []
+for i in range(len(mbins) - 1):
+    m = mb == i
+    r = {"margin": f"{mbins[i]:.2f}-{min(mbins[i + 1], 1):.2f}", "volume share": wb[m].sum() / wb.sum()}
+    for name in ["reliable_fit", "per_level", "no_NO3", "no_NO3_PO4", "no_SiO4"]:
+        r[f"changes: {name}"] = np.average(types_ds[f"type_{name}"].values.ravel()[okv][m] != tv[m], weights=wb[m])
+    rows.append(r)
+pd.DataFrame(rows).set_index("margin").round(3)
+
+# %%
+flag = types_ds["borderline"].values.ravel()[okv] == 1
+rows = {}
+for name in order:
+    lv = types_ds[f"type_{name}"].values.ravel()[okv]
+    ch = lv != tv
+    rows[name] = {"changes (borderline)": np.average(ch[flag], weights=wb[flag]),
+                  "changes (not borderline)": np.average(ch[~flag], weights=wb[~flag]),
+                  "changed voxels that go to type2": np.average(lv[ch] == t2[ch], weights=wb[ch]) if ch.any() else np.nan}
+pd.DataFrame(rows).T.round(3)

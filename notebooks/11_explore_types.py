@@ -192,3 +192,54 @@ for i, (z, title) in enumerate([(0, "0 m"), (100, "100 m"), (300, "300 m"), (800
 fig.colorbar(m, ax=fig.axes, shrink=0.6, label="reliability (mean of six variables)")
 fig.suptitle("Reliability, mean over months", x=0.01, ha="left", fontweight="bold")
 save(fig, "11_reliability_maps")
+
+# %% [markdown]
+# ## 5. Borderline voxels (transition zones)
+# `borderline` = margin < `vx.BORDERLINE_MARGIN`: the second-nearest type (`type2`) is almost as
+# close as the assigned one. These are boundaries between neighbouring water types, not bad data.
+
+# %%
+bl = types_ds["borderline"]
+t2 = types_ds["type2"]
+wvol = wv.where(t.notnull())
+print(f"borderline: {float((bl * wv).sum() / wvol.sum()):.1%} of the 0-800 m volume")
+rows = {}
+for c in range(K):
+    m = t == c + 1
+    w_c = wv.where(m)
+    second = t2.where(m & (bl == 1)).values.ravel()
+    wb = np.broadcast_to(wv.transpose("depth", "lat").values[None, :, :, None], t.shape).ravel()
+    ok2 = np.isfinite(second)
+    counts = np.bincount(second[ok2].astype(int), weights=wb[ok2], minlength=K + 1)[1:]
+    rows[c + 1] = {"borderline share of type": float((bl * w_c).sum() / w_c.sum()),
+                   "most common type2": int(counts.argmax() + 1) if counts.sum() else 0,
+                   "share going to it": float(counts.max() / counts.sum()) if counts.sum() else np.nan}
+pd.DataFrame(rows).T.rename_axis("type").round(2)
+
+# %%
+# which pairs of types share the borderline volume
+tv, t2v, blv = t.values.ravel(), t2.values.ravel(), bl.values.ravel()
+wb = np.broadcast_to(wv.transpose("depth", "lat").values[None, :, :, None], t.shape).ravel()
+m = blv == 1
+a, b = np.minimum(tv[m], t2v[m]).astype(int), np.maximum(tv[m], t2v[m]).astype(int)
+pairs = (pd.DataFrame({"pair": [f"{x}-{y}" for x, y in zip(a, b)], "w": wb[m]})
+         .groupby("pair").w.sum().sort_values(ascending=False))
+(pairs / pairs.sum()).head(10).round(3).rename("share of borderline volume")
+
+# %%
+fig = plt.figure(figsize=(14, 6.5))
+for i, z in enumerate([0, 100, 300, 600]):
+    ax = map_axes(fig, 2, 2, i + 1, title=f"{z} m")
+    m_ = show_map(ax, bl.sel(depth=z).mean("month").where(t.sel(depth=z).notnull().any("month")),
+                  cmap=SEQ, vmin=0, vmax=1)
+fig.colorbar(m_, ax=fig.axes, shrink=0.6, label="share of months the voxel is borderline")
+fig.suptitle("Borderline voxels: transition zones between water types", x=0.01, ha="left", fontweight="bold")
+save(fig, "11_borderline_maps")
+
+# %%
+prof = (bl * wa).where(t.notnull()).sum(("month", "lat", "lon")) / (wa * t.notnull()).sum(("month", "lat", "lon"))
+fig, ax = plt.subplots(figsize=(6, 4))
+ax.plot(prof * 100, t.depth, color=SERIES[0])
+ax.invert_yaxis(); ax.set_xlabel("borderline voxels (% of area)"); ax.set_ylabel("depth (m)")
+ax.set_title("Borderline share by depth", loc="left")
+save(fig, "11_borderline_by_depth")

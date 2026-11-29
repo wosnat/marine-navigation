@@ -26,12 +26,17 @@
 # | Variant | What changes |
 # |---|---|
 # | `no_T`, `no_S`, `no_AOU`, `no_NO3`, `no_PO4`, `no_SiO4` | one variable left out |
+# | `no_NO3_PO4` | nitrate and phosphate both left out (they are ~93% correlated) |
 # | `TS` | temperature + salinity only |
 # | `TS_AOU` | temperature, salinity, AOU (no nutrients) |
 # | `per_level` | every depth level weighted equally instead of by volume |
 # | `reliable_fit` | centroids fitted only on voxels with reliability ≥ 0.5, then all voxels assigned |
 #
 # Variant labels are matched to the main types (same number = most-overlapping type).
+#
+# **Borderline voxels:** each voxel also gets `type2` (second-nearest type) and
+# `borderline` = 1 where margin = 1 − d(nearest)/d(second) < `vx.BORDERLINE_MARGIN` (0.1).
+# They are transition zones between neighbouring types, not bad data, so they are kept and flagged.
 #
 # Reproducible: all sampling and k-means initialisation use `SEED`, and k-means runs on one
 # thread, so a rerun gives bit-identical files.
@@ -151,15 +156,17 @@ def fit_predict(cols, w, fit_mask=None):
     s = pool[weighted_sample(w[pool], N_FIT)]
     km = KMeans(K, n_init=4, random_state=SEED).fit(Xc[s])
     lab = np.empty(len(Xc), dtype="int8")
+    lab2 = np.empty(len(Xc), dtype="int8")
     margin = np.empty(len(Xc), dtype="float32")
     step = 2_000_000
     for a in range(0, len(Xc), step):
         d = km.transform(Xc[a:a + step])
-        two = np.partition(d, 1, axis=1)
-        lab[a:a + step] = d.argmin(1)
+        order = np.argsort(d, axis=1, kind="stable")[:, :2]  # stable: ties resolve like argmin
+        two = np.take_along_axis(d, order, axis=1)
+        lab[a:a + step], lab2[a:a + step] = order[:, 0], order[:, 1]
         # 1 = on its own centroid, 0 = exactly between two centroids
         margin[a:a + step] = 1 - two[:, 0] / np.maximum(two[:, 1], 1e-9)
-    return km, lab, margin
+    return km, lab, lab2, margin
 
 
 def match_to(ref, lab):
@@ -173,13 +180,17 @@ def match_to(ref, lab):
 
 all_cols = list(range(len(vx.VARS_C)))
 col = {v: i for i, v in enumerate(vx.VARS_C)}
-km_main, lab, margin = fit_predict(all_cols, w_vol)
+km_main, lab, lab2, margin = fit_predict(all_cols, w_vol)
 # number types warm -> cold by centroid temperature
 rank = np.argsort(np.argsort(-km_main.cluster_centers_[:, col["T"]])).astype("int8")
-lab = rank[lab]
+lab, lab2 = rank[lab], rank[lab2]
+borderline = margin < vx.BORDERLINE_MARGIN
+print(f"borderline (margin < {vx.BORDERLINE_MARGIN}): {np.average(borderline, weights=w_vol):.1%} of volume, "
+      f"{borderline.sum():,} voxels")
 
 VARIANTS = {
     **{f"no_{v}": ([c for c in all_cols if c != col[v]], w_vol, None) for v in vx.VARS_C},
+    "no_NO3_PO4": ([col["T"], col["S"], col["AOU"], col["SiO4"]], w_vol, None),
     "TS": ([col["T"], col["S"]], w_vol, None),
     "TS_AOU": ([col["T"], col["S"], col["AOU"]], w_vol, None),
     "per_level": (all_cols, w_lev, None),
@@ -187,7 +198,7 @@ VARIANTS = {
 }
 variant_labels, rows = {}, []
 for name, (cols, w, mask) in VARIANTS.items():
-    _, lv, _ = fit_predict(cols, w, mask)
+    _, lv, _, _ = fit_predict(cols, w, mask)
     lv = match_to(lab, lv)
     variant_labels[name] = lv
     rows.append({"variant": name, "variables": ", ".join(vx.VARS_C[c] for c in cols),
@@ -213,6 +224,9 @@ for c in range(K):
     r["mean |lat|"] = np.average(np.abs(lat[y_i[m]]), weights=w)
     r["reliability"] = np.average(rel[m], weights=w)
     r["margin"] = np.average(margin[m], weights=w)
+    r["borderline share"] = np.average(borderline[m], weights=w)
+    r["main type2 (borderline)"] = int(np.bincount(lab2[m & borderline], weights=w_vol[m & borderline],
+                                                   minlength=K).argmax() + 1) if (m & borderline).any() else 0
     rows.append(r)
 types = pd.DataFrame(rows, index=pd.Index(range(1, K + 1), name="type"))
 types.round(2)
@@ -231,6 +245,8 @@ LABEL_ENC = {"dtype": "int8", "_FillValue": -1, "zlib": True, "complevel": 4}
 SCORE_ENC = {"dtype": "uint8", "scale_factor": 0.01, "_FillValue": 255, "zlib": True, "complevel": 4}
 data, enc = {}, {}
 data["type"] = cube(lab + 1); enc["type"] = LABEL_ENC
+data["type2"] = cube(lab2 + 1); enc["type2"] = LABEL_ENC
+data["borderline"] = cube(borderline.astype("int8")); enc["borderline"] = LABEL_ENC
 data["margin"] = cube(margin); enc["margin"] = SCORE_ENC
 data["reliability"] = cube(rel); enc["reliability"] = SCORE_ENC
 data["measured_frac"] = cube(mfrac); enc["measured_frac"] = SCORE_ENC
@@ -240,15 +256,17 @@ for name, lv in variant_labels.items():
     data[f"type_{name}"] = cube(lv + 1); enc[f"type_{name}"] = LABEL_ENC
 
 coords = {d: ds[d] for d in vx.DIMS}
-label_vars = [v for v in data if v.startswith("type")]
+label_vars = [v for v in data if v.startswith("type") or v == "borderline"]
 labels = xr.Dataset({v: data[v] for v in label_vars}, coords=coords)
 scores_ds = xr.Dataset({v: data[v] for v in data if v not in label_vars}, coords=coords)
 labels["type"].attrs = {"long_name": "water type (set C: T, S, AOU, NO3, PO4, SiO4), 1 = warmest"}
+labels["type2"].attrs = {"long_name": "second-nearest water type"}
+labels["borderline"].attrs = {"long_name": f"1 where margin < {vx.BORDERLINE_MARGIN} (transition between type and type2)"}
 scores_ds["margin"].attrs = {"long_name": "assignment margin: 1 - d(nearest)/d(second nearest)"}
 scores_ds["reliability"].attrs = {"long_name": f"mean over variables of min(1, log1p(n_3x3)/log1p({N_REF}))"}
 scores_ds["measured_frac"].attrs = {"long_name": "share of the six variables with >=1 observation in the cell"}
 labels.attrs = scores_ds.attrs = {
-    "K": K, "seed": SEED, "n_fit": N_FIT, "n_ref": N_REF, "variables": ", ".join(vx.VARS_C),
+    "K": K, "seed": SEED, "borderline_margin": vx.BORDERLINE_MARGIN, "n_fit": N_FIT, "n_ref": N_REF, "variables": ", ".join(vx.VARS_C),
     "depth_range": "0-800 m", "method": "k-means on volume-weighted z-scores, fitted on a 1M weighted sample",
     "scaling_mean": mu.tolist(), "scaling_std": sd.tolist(),
     "centroids_zscore": km_main.cluster_centers_[np.argsort(rank)].ravel().tolist()}
