@@ -30,6 +30,10 @@ uv run jupytext --to ipynb --execute 12_type_drivers.py       # location vs dept
 uv run jupytext --to ipynb --execute 13_variable_value.py     # what each variable contributes
 ```
 
+Interactive explorer (one page per type: properties vs the other types, T–S diagram, monthly
+maps by depth): open `docs/types_explorer/index.html` in a browser. Its data files are rebuilt
+from the saved labels with `uv run python scripts/build_types_explorer.py`.
+
 Notebook 10 is the only one that fits clusters; 11–13 read the saved file. The type labels
 file and the summary CSVs are committed, so 11–13 can run without refitting (they still
 need the monthly cube for property values). Notebooks are paired: edit the `.py`, the
