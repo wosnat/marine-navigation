@@ -21,3 +21,7 @@ venv/
 Thumbs.db
 .vscode/
 .idea/
+
+# Committed exceptions in data/processed: water-type labels and summaries (notebook 10)
+!data/processed/woa23_voxel_types.nc
+!data/processed/*_summary.csv

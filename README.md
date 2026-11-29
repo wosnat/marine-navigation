@@ -14,11 +14,33 @@ from marine_navigation import woa
 ds = woa.open_woa("temperature", period="00")   # cached in data/raw/woa23/
 ```
 
+### Water types (pixel × depth × month clustering)
+
+Each 1° cell × depth level (0–800 m) × climatological month is clustered into water types
+from temperature, salinity, AOU, nitrate, phosphate and silicate (set C), with a reliability
+score per voxel from the WOA observation counts.
+
+```bash
+uv run python scripts/download_woa_monthly.py      # 72 monthly files, ~2.5 GB
+uv run python scripts/build_woa_monthly_cube.py    # -> data/processed/woa23_monthly_1deg.nc
+cd notebooks
+uv run jupytext --to ipynb --execute 10_make_voxel_types.py   # fits types (seeded) -> data/processed/woa23_voxel_types.nc
+uv run jupytext --to ipynb --execute 11_explore_types.py      # what/where the types are
+uv run jupytext --to ipynb --execute 12_type_drivers.py       # location vs depth vs month
+uv run jupytext --to ipynb --execute 13_variable_value.py     # what each variable contributes
+```
+
+Notebook 10 is the only one that fits clusters; 11–13 read the saved file. The type labels
+file and the summary CSVs are committed, so 11–13 can run without refitting (they still
+need the monthly cube for property values). Notebooks are paired: edit the `.py`, the
+`.ipynb` holds the executed outputs. `01_woa_feature_exploration` is an earlier first look
+that clusters whole water columns (pixels) instead of voxels.
+
 ## Layout
 
 ```
 data/raw/        downloaded source data (not tracked by git)
-data/processed/  derived datasets (not tracked by git)
+data/processed/  derived datasets (not tracked, except water-type labels and summary CSVs)
 notebooks/       exploratory Jupyter notebooks
 src/marine_navigation/  reusable analysis code
 figures/         output plots
