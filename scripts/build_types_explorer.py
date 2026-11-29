@@ -63,6 +63,65 @@ def wquantile(x, w, q):
     return np.interp(q, c, x[o])
 
 
+def pair_transitions(typ, t2, bl, depth, lat, centroids_z):
+    """Boundary and seasonal-switch statistics between pairs of types.
+
+    * ``border``: share of the 0-800 m volume (all months) that is borderline between a and b
+      (assigned a with b second-nearest, or the reverse); symmetric 10 x 10.
+    * ``switch``: share of month-to-month steps (Dec -> Jan included), by volume, in which a
+      voxel changes between a and b; symmetric 10 x 10.
+    * ``depthMonth``: for each pair with a border share above 0.05%, the share of the ocean
+      area at each depth (43 levels) and month that is a-b borderline; key "a-b" with a < b.
+    * ``centroidsZ``: type centres in the z-scored units used by k-means (10 x 6).
+    * ``switchMonthly``: [step][a][b], share of the ocean volume that is type a in month
+      ``step`` and type b in the next month (step 11 = Dec -> Jan); directional.
+    * ``typeVolMonthly``: [month][a], share of the ocean volume in type a, so that
+      switchMonthly / typeVolMonthly is the monthly rate a -> b.
+    """
+    K = 10
+    vw = np.cos(np.deg2rad(lat))[None, None, :, None] * layer_thickness(depth)[None, :, None, None]
+    ocean = typ > 0
+    total = float((ocean * vw).sum())
+
+    border = np.zeros((K + 1, K + 1))
+    m = (bl > 0) & ocean
+    np.add.at(border, (typ[m], t2[m]), np.broadcast_to(vw, typ.shape)[m])
+    border = border[1:, 1:]
+    border = (border + border.T) / total
+
+    nxt = np.roll(typ, -1, axis=0)
+    sw = np.zeros((K + 1, K + 1))
+    m = ocean & (nxt > 0) & (nxt != typ)
+    np.add.at(sw, (typ[m], nxt[m]), np.broadcast_to(vw, typ.shape)[m])
+    sw = sw[1:, 1:]
+    sw = (sw + sw.T) / total
+
+    vw_full = np.broadcast_to(vw, typ.shape)
+    month_vol = (ocean * vw).sum(axis=(1, 2, 3))                     # ocean volume per month
+    swm = np.zeros((12, K + 1, K + 1))
+    tvm = np.zeros((12, K + 1))
+    for mo in range(12):
+        sl = m[mo]
+        np.add.at(swm[mo], (typ[mo][sl], nxt[mo][sl]), vw_full[mo][sl])
+        swm[mo] /= month_vol[mo]
+        tvm[mo] = np.bincount(typ[mo].ravel(), weights=vw_full[mo].ravel(), minlength=K + 1) / month_vol[mo]
+
+    aw = np.cos(np.deg2rad(lat))[None, None, :, None]
+    area = (ocean * aw).sum(axis=(2, 3))                             # month, depth
+    code = np.where((bl > 0) & ocean, np.minimum(typ, t2).astype(np.int16) * 11 + np.maximum(typ, t2), 0)
+    dm = {}
+    for a in range(1, K + 1):
+        for b in range(a + 1, K + 1):
+            if border[a - 1, b - 1] < 5e-4:
+                continue
+            sh = ((code == a * 11 + b) * aw).sum(axis=(2, 3)) / area
+            dm[f"{a}-{b}"] = np.round(sh.T, 5).tolist()               # depth, month
+    return {"border": np.round(border, 6).tolist(), "switch": np.round(sw, 6).tolist(),
+            "depthMonth": dm, "centroidsZ": np.round(centroids_z, 3).tolist(),
+            "switchMonthly": np.round(swm[:, 1:, 1:], 7).tolist(),
+            "typeVolMonthly": np.round(tvm[:, 1:], 6).tolist()}
+
+
 def main() -> None:
     OUT.mkdir(parents=True, exist_ok=True)
     lab = load_types(scores=False)[["type", "type2", "borderline"]].transpose(*DIMS)
@@ -86,6 +145,8 @@ def main() -> None:
     # .js twins let index.html work when opened straight from disk (file:// blocks fetch)
     (OUT / "maps.js").write_text(f'window.EXPLORER_MAPS_B64="{b64}";\n')
     (OUT / "maps.bin.gz").unlink(missing_ok=True)
+    cz = np.asarray(lab.attrs["centroids_zscore"], dtype=float).reshape(10, len(VARS_C))
+    trans = pair_transitions(typ, t2, bl, depth, lat, cz)
     del t2, bl, packed, gz, lab                                    # keep peak memory low
 
     # --- voxel table with volume weights
@@ -191,6 +252,7 @@ def main() -> None:
         "mapDepths": [float(depth[i]) for i in zi], "allDepths": depth.astype(float).tolist(),
         "lat": lat[::-1].astype(float).tolist(), "lon": lon.astype(float).tolist(),
         "families": FAMILIES, "types": types, "dists": dists, "ts": ts, "areaShare": share,
+        "vars": VARS_C, "transitions": trans,
     }
     meta_json = json.dumps(meta, separators=(",", ":"))
     (OUT / "explorer.json").write_text(meta_json)

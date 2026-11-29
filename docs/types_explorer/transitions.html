@@ -1,0 +1,589 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Water-Type Transitions</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600&family=Inter:wght@400;500;600&display=swap">
+<style>
+/* Layout: two pair matrices on top, the selected pair below, then the front map beside
+   its depth x month panel and the "what separates them" bars. Same tokens as index.html. */
+:root {
+  --bg: #f3f6f7; --surface: #ffffff; --ink: #13212b; --muted: #576874; --rule: #dbe2e6;
+  --land: #d2d5d5; --other: #eef1f2; --other-line: #bcc6cc; --mark: #13212b; --tint: 0.22; --pairtint: 0.42;
+  --t1: #e0ae57; --t2: #db87a8; --t3: #a05da4; --t4: #cf6e37; --t5: #88c690;
+  --t6: #96372f; --t7: #6ac5e8; --t8: #00776b; --t9: #488acb; --t10: #355292;
+  --s0: #ffffff; --s1: #cce3fd; --s2: #6aabf1; --s3: #2370cd; --s4: #0e3d7e; --bar: #2370cd;
+  --display: 'Space Grotesk', 'Segoe UI', system-ui, sans-serif;
+  --text: 'Inter', 'Segoe UI', system-ui, sans-serif;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bg: #0c1317; --surface: #121a20; --ink: #e4ecf0; --muted: #94a5b1; --rule: #25333c;
+  --land: #2c3336; --other: #18232a; --other-line: #46545e; --mark: #f4f7f8; --tint: 0.13; --pairtint: 0.38;
+  --t1: #e0b85c; --t2: #e590b1; --t3: #a960ae; --t4: #d77939; --t5: #85cb8f;
+  --t6: #ab413c; --t7: #6ccdea; --t8: #008674; --t9: #4d97de; --t10: #415cb2;
+  --s0: #121a20; --s1: #0f3a6e; --s2: #1b64be; --s3: #519ced; --s4: #b6d5f8; --bar: #519ced;
+  color-scheme: dark; } }
+:root[data-theme="dark"] {
+  --bg: #0c1317; --surface: #121a20; --ink: #e4ecf0; --muted: #94a5b1; --rule: #25333c;
+  --land: #2c3336; --other: #18232a; --other-line: #46545e; --mark: #f4f7f8; --tint: 0.13; --pairtint: 0.38;
+  --t1: #e0b85c; --t2: #e590b1; --t3: #a960ae; --t4: #d77939; --t5: #85cb8f;
+  --t6: #ab413c; --t7: #6ccdea; --t8: #008674; --t9: #4d97de; --t10: #415cb2;
+  --s0: #121a20; --s1: #0f3a6e; --s2: #1b64be; --s3: #519ced; --s4: #b6d5f8; --bar: #519ced;
+  color-scheme: dark; }
+
+html { padding-top: env(safe-area-inset-top, 0px); padding-bottom: env(safe-area-inset-bottom, 0px); }
+body { margin: 0; background: var(--bg); color: var(--ink); font-family: var(--text); font-size: 15px; line-height: 1.5; }
+[hidden] { display: none !important; }
+.wrap { max-width: 1320px; margin: 0 auto; padding-block: 28px 56px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px));
+  display: flex; flex-direction: column; gap: 20px; }
+h1, h2, h3 { font-family: var(--display); margin: 0; text-wrap: balance; }
+h1 { font-size: 30px; font-weight: 600; }
+h2 { font-size: 18px; font-weight: 600; }
+h3 { font-size: 14px; font-weight: 600; }
+.lede { color: var(--muted); max-width: 78ch; margin: 4px 0 0; }
+.label { font-size: 12px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+.hint { font-size: 13px; color: var(--muted); }
+.tabs { display: flex; gap: 4px; margin-bottom: 10px; }
+.tabs a { font: 600 13px var(--text); color: var(--muted); text-decoration: none; padding: 5px 12px; border-radius: 999px; border: 1px solid var(--rule); background: var(--surface); }
+.tabs a[aria-current="page"] { color: var(--surface); background: var(--ink); border-color: var(--ink); }
+.panel { background: var(--surface); border: 1px solid var(--rule); border-radius: 10px; padding: 16px; min-width: 0; }
+.panel-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 8px 16px; margin-bottom: 6px; }
+.two { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 20px; }
+.main { display: grid; grid-template-columns: minmax(0, 2.3fr) minmax(0, 1fr); gap: 20px; }
+.side { display: flex; flex-direction: column; gap: 20px; min-width: 0; }
+
+.pair { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); gap: 16px 32px; align-items: center; }
+.pairname { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+.pairname .t { display: inline-flex; align-items: center; gap: 8px; font: 600 22px var(--display); }
+.pairname .arrow { color: var(--muted); font: 500 22px var(--display); }
+.sw { width: 22px; height: 22px; border-radius: 6px; flex: none; display: inline-block; }
+.pickers { display: flex; flex-wrap: wrap; gap: 8px 14px; margin-top: 10px; font-size: 13px; color: var(--muted); align-items: center; }
+select { font: 500 13px var(--text); color: var(--ink); background: var(--surface); border: 1px solid var(--rule); border-radius: 8px; padding: 4px 8px; max-width: 100%; }
+.facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 12px 20px; }
+.fact .v { font: 600 20px var(--display); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.fact .k { font-size: 12px; color: var(--muted); }
+
+.controls { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 18px; margin-bottom: 8px; }
+.seg { display: inline-flex; flex-wrap: wrap; border: 1px solid var(--rule); border-radius: 8px; overflow: hidden; }
+.seg button { border: 0; border-right: 1px solid var(--rule); background: var(--surface); color: var(--ink);
+  font: 500 13px var(--text); padding: 5px 9px; cursor: pointer; font-variant-numeric: tabular-nums; }
+.seg button:last-child { border-right: 0; }
+.seg button[aria-pressed="true"] { background: var(--ink); color: var(--surface); }
+.play { display: inline-flex; align-items: center; gap: 10px; }
+.play button { border: 1px solid var(--rule); background: var(--surface); color: var(--ink); border-radius: 8px;
+  font: 600 13px var(--text); padding: 5px 12px; cursor: pointer; min-width: 68px; }
+.play input[type=range] { width: 180px; accent-color: var(--ink); }
+.month { font: 600 15px var(--display); min-width: 34px; }
+.toggle { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; cursor: pointer; }
+button:focus-visible, input:focus-visible, select:focus-visible, a:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+.key { display: flex; flex-wrap: wrap; gap: 6px 16px; font-size: 12px; color: var(--muted); margin-top: 6px; }
+.key span { display: inline-flex; align-items: center; gap: 6px; }
+.key i { width: 12px; height: 12px; border-radius: 3px; display: inline-block; }
+.key i.dot { width: 6px; height: 6px; border-radius: 50%; margin: 0 3px; }
+.empty { font-size: 13px; color: var(--muted); padding: 24px 0; }
+.tablewrap { overflow-x: auto; }
+table { border-collapse: collapse; width: 100%; font-size: 13px; font-variant-numeric: tabular-nums; }
+th, td { text-align: right; padding: 7px 10px; border-bottom: 1px solid var(--rule); white-space: nowrap; }
+th:nth-child(-n+3), td:nth-child(-n+3) { text-align: left; }
+th { font-weight: 600; color: var(--muted); font-size: 12px; }
+th button { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; }
+th button[aria-pressed="true"] { color: var(--ink); text-decoration: underline; text-underline-offset: 3px; }
+tbody tr { cursor: pointer; }
+tbody tr:hover { background: var(--bg); }
+tbody tr[aria-selected="true"] td { font-weight: 600; }
+td .sw { width: 12px; height: 12px; border-radius: 3px; vertical-align: -1px; margin-right: 3px; }
+td.names { white-space: normal; min-width: 220px; color: var(--muted); }
+dl.defs { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 6px 16px; margin: 0; font-size: 13px; }
+dl.defs dt { font-weight: 600; }
+dl.defs dd { margin: 0; color: var(--muted); }
+
+#tip { position: fixed; pointer-events: none; z-index: 20; background: var(--surface); color: var(--ink);
+  border: 1px solid var(--rule); border-radius: 8px; padding: 8px 10px; font-size: 13px; box-shadow: 0 4px 16px rgba(0,0,0,.12); max-width: 280px; }
+#tip .t { font-weight: 600; }
+#tip .s { color: var(--muted); font-size: 12px; }
+.status { color: var(--muted); font-size: 13px; }
+@media (max-width: 960px) { .two, .main, .pair { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 540px) { .play input[type=range] { width: 130px; } dl.defs { grid-template-columns: minmax(0, 1fr); } }
+@media (prefers-reduced-motion: reduce) { * { scroll-behavior: auto; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <nav class="tabs" aria-label="Pages"><a href="index.html">Types</a><a href="transitions.html" aria-current="page">Transitions</a></nav>
+    <h1>Transitions between water types</h1>
+    <p class="lede">Where two water types meet in space, and where one replaces another through the year. Pick a pair in either matrix to map its front and see what separates the two waters.</p>
+  </header>
+
+  <div class="two">
+    <section class="panel">
+      <div class="panel-head"><h2>Shared transition zones</h2><span class="hint">% of 0–800 m volume</span></div>
+      <p class="hint" style="margin:0 0 4px">Voxels assigned to one type with the other as a close second (margin below 0.1).</p>
+      <div id="mBorder"></div>
+    </section>
+    <section class="panel">
+      <div class="panel-head"><h2>Seasonal switches</h2><span class="hint">% of month-to-month steps, by volume</span></div>
+      <p class="hint" style="margin:0 0 4px">A voxel belongs to one type in a month and to the other in the next.</p>
+      <div id="mSwitch"></div>
+    </section>
+  </div>
+
+  <section class="panel pair" id="pairPanel" aria-live="polite">
+    <div>
+      <p class="label" style="margin:0 0 6px">Selected pair</p>
+      <div class="pairname" id="pairName"></div>
+      <div class="pickers">
+        <label for="selA">Type A</label><select id="selA"></select>
+        <label for="selB">Type B</label><select id="selB"></select>
+      </div>
+    </div>
+    <div class="facts" id="pairFacts"></div>
+  </section>
+
+  <div class="main">
+    <section class="panel">
+      <div class="panel-head">
+        <h2>Where the front lies</h2>
+        <span class="hint">Hover a cell for its type</span>
+      </div>
+      <div class="controls">
+        <div class="seg" role="group" aria-label="Map mode">
+          <button type="button" id="modePair" aria-pressed="true">This pair</button>
+          <button type="button" id="modeAll" aria-pressed="false">All transition zones</button>
+        </div>
+        <div class="seg" id="depths" role="group" aria-label="Depth"></div>
+      </div>
+      <div class="controls">
+        <div class="play">
+          <button type="button" id="playBtn" aria-label="Play months">Play</button>
+          <input type="range" id="monthSlider" min="0" max="11" step="1" value="0" aria-label="Month">
+          <span class="month" id="monthLbl">Jan</span>
+        </div>
+        <label class="toggle" id="swWrap"><input type="checkbox" id="swToggle" checked> Mark cells that switch between the pair during the year</label>
+      </div>
+      <div id="map" role="img" aria-label="World map of transition zones"></div>
+      <div class="key" id="mapKey"></div>
+    </section>
+
+    <div class="side">
+      <section class="panel">
+        <div class="panel-head"><h2>Depth and season of the front</h2></div>
+        <p class="hint" style="margin:0 0 4px">Share of the ocean area at each depth that is this pair's transition zone, by month. Click a cell to map it.</p>
+        <div id="dm"></div>
+        <p class="empty" id="dmEmpty" hidden>These two types share almost no transition zone.</p>
+      </section>
+      <section class="panel">
+        <div class="panel-head"><h2>What separates them</h2></div>
+        <p class="hint" style="margin:0 0 4px">Distance between the two type centres in standard deviations of each variable (the units k-means works in). Labels give the difference in mean values, A minus B.</p>
+        <div id="sep"></div>
+      </section>
+    </div>
+  </div>
+
+  <div class="two">
+    <section class="panel">
+      <div class="panel-head"><h2>Monthly switching for this pair</h2><span class="hint">% of the source type's volume</span></div>
+      <p class="hint" style="margin:0 0 4px">Share of one type's volume that becomes the other type from this month to the next, in each direction.</p>
+      <div id="rates"></div>
+    </section>
+    <section class="panel">
+      <div class="panel-head"><h2>How changeable each type is</h2><span class="hint">% of the type's volume</span></div>
+      <p class="hint" style="margin:0 0 4px">Share of each type's volume that belongs to a different type in the next month. Outlined rows are the selected pair.</p>
+      <div id="turnover"></div>
+    </section>
+  </div>
+
+  <section class="panel">
+    <div class="panel-head"><h2>All pairs ranked</h2><span class="hint">Click a row to select the pair; click a column heading to sort by it.</span></div>
+    <div class="tablewrap"><table id="pairTable"></table></div>
+  </section>
+
+  <section class="panel">
+    <h2 style="margin-bottom:8px">Definitions</h2>
+    <dl class="defs">
+      <dt>Margin</dt><dd>1 − d₁/d₂, where d₁ and d₂ are a voxel's distances to its nearest and second-nearest type centre in z-scored property space.</dd>
+      <dt>Transition zone</dt><dd>A voxel with margin below 0.1: its second-nearest type is less than about 11% farther than its own. About 10% of the volume, and about half of these voxels change type under small changes to the method.</dd>
+      <dt>Seasonal switch</dt><dd>A voxel whose type in one climatological month differs from its type in the next (December to January included).</dd>
+      <dt>Monthly rate</dt><dd>Volume switching from type A to type B between two consecutive months, divided by the volume of type A in the first month.</dd>
+      <dt>Front depth</dt><dd>The depth level where the pair's transition zone covers the largest share of the ocean area, averaged over the year.</dd>
+      <dt>Data</dt><dd>WOA23 monthly 1° climatology, 0–800 m; k-means, K = 10, seed 0. The map shows 10 of the 43 depth levels; the matrices and the depth panel use all of them.</dd>
+    </dl>
+  </section>
+  <p class="status" id="status">Loading data…</p>
+</div>
+<div id="tip" hidden></div>
+
+<script src="https://cdn.jsdelivr.net/npm/plotly.js-dist-min@2.35.2/plotly.min.js"></script>
+<!-- Local copies of the data for opening this file from disk; when served, the .json/.txt files are fetched if these are missing. -->
+<script src="data/explorer.js"></script>
+<script src="data/maps.js"></script>
+<script>
+(() => {
+const MONTHS = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+const VNAME = { T: 'Temperature', S: 'Salinity', AOU: 'AOU', NO3: 'Nitrate', PO4: 'Phosphate', SiO4: 'Silicate' };
+const VUNIT = { T: ' °C', S: '', AOU: ' µmol/kg', NO3: ' µmol/kg', PO4: ' µmol/kg', SiO4: ' µmol/kg' };
+const VDEC = { T: 1, S: 2, AOU: 0, NO3: 1, PO4: 2, SiO4: 1 };
+const NLAT = 180, NLON = 360, NCELL = NLAT * NLON;
+const st = { a: 7, b: 9, mode: 'pair', zi: 0, mon: 0, sw: true, timer: null };
+let M = null, MAPS = null, TR = null;
+const $ = (s) => document.querySelector(s);
+const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+const CFG = { displayModeBar: false, responsive: true };
+
+function tok(n) { return getComputedStyle(document.documentElement).getPropertyValue(n).trim(); }
+function theme() {
+  return { bg: tok('--bg'), surface: tok('--surface'), ink: tok('--ink'), muted: tok('--muted'), rule: tok('--rule'),
+    land: tok('--land'), other: tok('--other'), mark: tok('--mark'), bar: tok('--bar'),
+    tint: parseFloat(tok('--tint')) || 0.2, pairtint: parseFloat(tok('--pairtint')) || 0.4,
+    t: Array.from({ length: 10 }, (_, i) => tok('--t' + (i + 1))), s: [0, 1, 2, 3, 4].map(i => tok('--s' + i)), font: tok('--text') };
+}
+function rgb(h) { const n = parseInt(h.slice(1), 16); return [(n >> 16) & 255, (n >> 8) & 255, n & 255]; }
+function mix(a, b, p) { const A = rgb(a), B = rgb(b); return '#' + A.map((v, i) => Math.round(v * p + B[i] * (1 - p)).toString(16).padStart(2, '0')).join(''); }
+function pct(x, d = 1) { return (100 * x).toFixed(d) + '%'; }
+function nm(k) { return M.types[k - 1].name; }
+function pairKey() { const lo = Math.min(st.a, st.b), hi = Math.max(st.a, st.b); return `${lo}-${hi}`; }
+function baseLayout(T, extra) {
+  return Object.assign({ paper_bgcolor: T.surface, plot_bgcolor: T.surface, showlegend: false,
+    font: { family: T.font, color: T.muted, size: 12 },
+    hoverlabel: { bgcolor: T.surface, bordercolor: T.rule, font: { color: T.ink, family: T.font } } }, extra);
+}
+
+/* ---------- matrices ---------- */
+function order() { return M.families.flatMap(f => f.types); }
+function renderMatrix(el, mat, what) {
+  const T = theme(), ord = order(), n = ord.length, pos = ord.map((_, i) => i);
+  const val = (a, b) => mat[a - 1][b - 1];
+  // symmetric matrix: draw the upper triangle only (row before column in family order)
+  const z = ord.map((a, i) => ord.map((b, j) => (j <= i ? null : Math.sqrt(val(a, b)))));
+  const text = ord.map((a, i) => ord.map((b, j) => (j <= i ? '' :
+    `${a} · ${nm(a)}<br>${b} · ${nm(b)}<br><b>${(100 * val(a, b)).toFixed(2)}%</b> ${what}`)));
+  const zmax = Math.sqrt(Math.max(...mat.flat()));
+  const ticks = [0.001, 0.005, 0.01, 0.015].filter(v => Math.sqrt(v) <= zmax * 1.001);
+  const tick = ord.map(k => `<span style="color:${T.t[k - 1]}">■</span> ${k}`);
+  const ia = ord.indexOf(st.a), ib = ord.indexOf(st.b);
+  const box = (x, y) => ({ type: 'rect', x0: x - 0.5, x1: x + 0.5, y0: y - 0.5, y1: y + 0.5, line: { color: T.ink, width: 2 } });
+  const shapes = [box(Math.max(ia, ib), Math.min(ia, ib))], ann = [];
+  let acc = 0;
+  M.families.forEach((f) => {
+    const start = acc; acc += f.types.length;
+    ann.push({ x: (Math.max(start, 1) + acc - 1) / 2, y: 1, xref: 'x', yref: 'paper', yanchor: 'bottom', showarrow: false,
+      text: f.name === 'High latitude' ? 'High lat.' : f.name, font: { size: 11, color: T.muted } });
+    if (acc < n) {
+      shapes.push({ type: 'line', x0: acc - 0.5, x1: acc - 0.5, y0: -0.5, y1: acc - 0.5, line: { color: T.muted, width: 1 } });
+      shapes.push({ type: 'line', y0: acc - 0.5, y1: acc - 0.5, x0: acc - 0.5, x1: n - 0.5, line: { color: T.muted, width: 1 } });
+    }
+  });
+  Plotly.react(el, [{ type: 'heatmap', z, x: pos, y: pos, text, hovertemplate: '%{text}<extra></extra>', xgap: 2, ygap: 2,
+    zmin: 0, zmax, colorscale: T.s.map((c, i) => [i / 4, c]),
+    colorbar: { thickness: 8, len: 0.85, outlinewidth: 0, tickvals: ticks.map(Math.sqrt), ticktext: ticks.map(v => (100 * v) + '%'), tickfont: { color: T.muted } } }],
+    baseLayout(T, { height: 380, margin: { l: 46, r: 8, t: 26, b: 40 }, annotations: ann, shapes,
+      xaxis: { tickvals: pos, ticktext: tick, range: [0.5, n - 0.5], showgrid: false, zeroline: false, fixedrange: true, constrain: 'domain', title: { text: 'Type, grouped by family', font: { size: 12 } } },
+      yaxis: { tickvals: pos, ticktext: tick, range: [n - 1.5, -0.5], showgrid: false, zeroline: false, fixedrange: true, scaleanchor: 'x', constrain: 'domain' } }), CFG);
+}
+function bindMatrix(el) {
+  el.on('plotly_click', (e) => { const p = e.points[0], ord = order(); if (p.x > p.y) setPair(ord[p.y], ord[p.x]); });
+}
+
+/* ---------- pair summary ---------- */
+function rankOf(mat, a, b) {
+  const v = [];
+  for (let i = 0; i < 10; i++) for (let j = i + 1; j < 10; j++) v.push(mat[i][j]);
+  v.sort((x, y) => y - x);
+  return v.indexOf(mat[a - 1][b - 1]) + 1;
+}
+function renderPair() {
+  const T = theme(), box = $('#pairName'); box.textContent = '';
+  const chip = (k) => { const s = document.createElement('span'); s.className = 't'; const i = document.createElement('i'); i.className = 'sw'; i.style.background = `var(--t${k})`;
+    s.append(i, document.createTextNode(`${k} · ${nm(k)}`)); return s; };
+  const ar = document.createElement('span'); ar.className = 'arrow'; ar.textContent = '↔';
+  box.append(chip(st.a), ar, chip(st.b));
+  $('#selA').value = st.a; $('#selB').value = st.b;
+  const B = TR.border[st.a - 1][st.b - 1], S = TR.switch[st.a - 1][st.b - 1];
+  const facts = [[pct(B, 2), 'of volume is their transition zone'], [`#${rankOf(TR.border, st.a, st.b)} of 45`, 'pairs by transition zone'],
+    [pct(S, 2), 'of steps switch between them'], [`#${rankOf(TR.switch, st.a, st.b)} of 45`, 'pairs by seasonal switching']];
+  const f = $('#pairFacts'); f.textContent = '';
+  for (const [v, k] of facts) { const d = document.createElement('div'); d.className = 'fact'; const a = document.createElement('div'); a.className = 'v'; a.textContent = v;
+    const b = document.createElement('div'); b.className = 'k'; b.textContent = k; d.append(a, b); f.appendChild(d); }
+}
+
+/* ---------- map ---------- */
+function buildDepths() {
+  const g = $('#depths'); g.textContent = '';
+  M.mapDepths.forEach((d, i) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = d + ' m'; b.dataset.i = i;
+    b.addEventListener('click', () => { st.zi = i; renderMap(); renderDM(); }); g.appendChild(b); });
+}
+function scale(cols) { const n = cols.length, cs = []; cols.forEach((c, i) => { cs.push([i / n, c]); cs.push([(i + 1) / n, c]); }); return { cs, zmin: 0.5, zmax: n + 0.5 }; }
+function mapData(T) {
+  const off = (st.zi * 12 + st.mon) * NCELL, z = new Array(NLAT);
+  for (let r = 0; r < NLAT; r++) {
+    const row = new Array(NLON);
+    for (let c = 0; c < NLON; c++) {
+      const v = MAPS[off + r * NLON + c], k = v & 15;
+      if (!k) { row[c] = null; continue; }
+      const k2 = (v >> 4) & 15, bl = v >> 8;
+      if (st.mode === 'all') row[c] = bl ? 11 : k;
+      else if (k === st.a) row[c] = (bl && k2 === st.b) ? 3 : 1;
+      else if (k === st.b) row[c] = (bl && k2 === st.a) ? 4 : 2;
+      else row[c] = 5;
+    }
+    z[r] = row;
+  }
+  const cols = st.mode === 'all'
+    ? [...T.t.map(c => mix(c, T.other, T.tint)), T.mark]
+    : [mix(T.t[st.a - 1], T.other, T.pairtint), mix(T.t[st.b - 1], T.other, T.pairtint), T.t[st.a - 1], T.t[st.b - 1], T.other];
+  return { z, sc: scale(cols) };
+}
+function switchers() {
+  const xs = [], ys = [], base = st.zi * 12 * NCELL;
+  for (let i = 0; i < NCELL; i++) {
+    let hasA = false, hasB = false;
+    for (let m = 0; m < 12; m++) { const k = MAPS[base + m * NCELL + i] & 15; if (k === st.a) hasA = true; else if (k === st.b) hasB = true; }
+    if (hasA && hasB) { xs.push(M.lon[i % NLON]); ys.push(M.lat[(i / NLON) | 0]); }
+  }
+  return { xs, ys };
+}
+let swCache = { key: '', xs: [], ys: [] };
+function renderMap() {
+  const T = theme(), el = $('#map'), { z, sc } = mapData(T);
+  const w = el.clientWidth || 800, h = Math.max(220, Math.round(w * 0.52));
+  const traces = [{ type: 'heatmap', z, x: M.lon, y: M.lat, colorscale: sc.cs, zmin: sc.zmin, zmax: sc.zmax, showscale: false, hoverinfo: 'none', zsmooth: false }];
+  let nsw = 0;
+  if (st.mode === 'pair' && st.sw) {
+    const key = `${st.a}-${st.b}-${st.zi}`;
+    if (swCache.key !== key) swCache = Object.assign({ key }, switchers());
+    nsw = swCache.xs.length;
+    traces.push({ type: 'scattergl', mode: 'markers', x: swCache.xs, y: swCache.ys, hoverinfo: 'skip',
+      marker: { size: Math.max(2, Math.round(w / 420)), color: T.mark, opacity: 0.85 } });
+  }
+  const ax = { showgrid: false, zeroline: false, linecolor: T.rule, tickcolor: T.rule, ticksuffix: '°', fixedrange: true };
+  Plotly.react(el, traces, baseLayout(T, { height: h, margin: { l: 36, r: 6, t: 4, b: 26 }, plot_bgcolor: T.land,
+    xaxis: Object.assign({ range: [-180, 180], tickvals: [-120, -60, 0, 60, 120] }, ax),
+    yaxis: Object.assign({ range: [-80, 90], tickvals: [-60, -30, 0, 30, 60], scaleanchor: 'x' }, ax) }), CFG);
+  document.querySelectorAll('#depths button').forEach(b => b.setAttribute('aria-pressed', String(+b.dataset.i === st.zi)));
+  $('#modePair').setAttribute('aria-pressed', String(st.mode === 'pair')); $('#modeAll').setAttribute('aria-pressed', String(st.mode === 'all'));
+  $('#swWrap').hidden = st.mode !== 'pair';
+  $('#monthSlider').value = st.mon; $('#monthLbl').textContent = MONTHS[st.mon];
+  el.setAttribute('aria-label', st.mode === 'all' ? `Map of all transition zones at ${M.mapDepths[st.zi]} m in ${MONTHS[st.mon]}`
+    : `Map of the front between types ${st.a} and ${st.b} at ${M.mapDepths[st.zi]} m in ${MONTHS[st.mon]}`);
+  const key = $('#mapKey'); key.textContent = '';
+  const items = st.mode === 'all'
+    ? [['var(--mark)', 'Transition zone (margin < 0.1)'], [`linear-gradient(90deg, ${[0, 3, 6, 8].map(j => mix(T.t[j], T.other, T.tint)).join(', ')})`, 'Water types, faint family tints'], ['var(--land)', 'Land or below the sea floor']]
+    : [[`var(--t${st.a})`, `Front, type ${st.a} side`], [`var(--t${st.b})`, `Front, type ${st.b} side`],
+       [mix(T.t[st.a - 1], T.other, T.pairtint), `Type ${st.a}`], [mix(T.t[st.b - 1], T.other, T.pairtint), `Type ${st.b}`], ['var(--other)', 'Other types'], ['var(--land)', 'Land']];
+  for (const [c, t] of items) { const s = document.createElement('span'); const i = document.createElement('i'); i.style.background = c; s.append(i, document.createTextNode(t)); key.appendChild(s); }
+  if (st.mode === 'pair' && st.sw) { const s = document.createElement('span'); const i = document.createElement('i'); i.className = 'dot'; i.style.background = 'var(--mark)';
+    s.append(i, document.createTextNode(`Switches between ${st.a} and ${st.b} during the year (${nsw.toLocaleString()} cells)`)); key.appendChild(s); }
+}
+function mapHover(e) {
+  const p = e.points && e.points.find(q => q.curveNumber === 0); if (!p) return;
+  const [r, c] = p.pointNumber, v = MAPS[(st.zi * 12 + st.mon) * NCELL + r * NLON + c], k = v & 15, tip = $('#tip');
+  tip.textContent = '';
+  const lat = M.lat[r], lon = M.lon[c];
+  const a = document.createElement('div'); a.className = 's';
+  a.textContent = `${Math.abs(lat).toFixed(1)}°${lat >= 0 ? 'N' : 'S'}, ${Math.abs(lon).toFixed(1)}°${lon >= 0 ? 'E' : 'W'} · ${M.mapDepths[st.zi]} m · ${MONTHS[st.mon]}`;
+  const b = document.createElement('div'); b.className = 't';
+  if (!k) { b.textContent = 'Land or no data'; tip.append(b, a); }
+  else {
+    const k2 = (v >> 4) & 15, bl = v >> 8;
+    b.textContent = `Type ${k} · ${nm(k)}`;
+    const c2 = document.createElement('div'); c2.className = 's';
+    c2.textContent = `Second nearest: ${k2} · ${nm(k2)}${bl ? ' (transition zone)' : ''}`;
+    tip.append(b, a, c2);
+  }
+  tip.hidden = false;
+  const ev = e.event, x = Math.min(ev.clientX + 14, window.innerWidth - tip.offsetWidth - 8), y = Math.min(ev.clientY + 14, window.innerHeight - tip.offsetHeight - 8);
+  tip.style.left = x + 'px'; tip.style.top = y + 'px';
+}
+
+/* ---------- depth x month and separation ---------- */
+function renderDM() {
+  const T = theme(), el = $('#dm'), z = TR.depthMonth[pairKey()];
+  $('#dmEmpty').hidden = !!z; el.hidden = !z;
+  if (!z) return;
+  const d = M.mapDepths[st.zi], i = M.allDepths.indexOf(d);
+  const y0 = i > 0 ? (M.allDepths[i - 1] + d) / 2 : 0, y1 = i < M.allDepths.length - 1 ? (M.allDepths[i + 1] + d) / 2 : d;
+  const zmax = Math.max(0.005, ...z.flat());
+  Plotly.react(el, [{ type: 'heatmap', z, x: MONTHS.map((_, j) => j + 1), y: M.allDepths, zmin: 0, zmax, xgap: 1,
+    colorscale: T.s.map((c, k) => [k / 4, c]), customdata: M.allDepths.map(() => MONTHS),
+    hovertemplate: '%{customdata} · %{y} m<br><b>%{z:.1%}</b> of ocean area<extra></extra>',
+    colorbar: { thickness: 8, len: 0.8, tickformat: '.0%', outlinewidth: 0, tickfont: { color: T.muted } } }],
+    baseLayout(T, { height: 330, margin: { l: 44, r: 8, t: 6, b: 30 },
+      xaxis: { tickvals: [1, 3, 5, 7, 9, 11], ticktext: ['Jan', 'Mar', 'May', 'Jul', 'Sep', 'Nov'], showgrid: false, zeroline: false, fixedrange: true },
+      yaxis: { autorange: 'reversed', title: { text: 'Depth (m)', font: { size: 12 } }, showgrid: false, zeroline: false, fixedrange: true },
+      shapes: [{ type: 'rect', x0: st.mon + 0.5, x1: st.mon + 1.5, y0, y1, line: { color: T.ink, width: 2 } }] }), CFG);
+}
+function renderSep() {
+  const T = theme(), A = TR.centroidsZ[st.a - 1], B = TR.centroidsZ[st.b - 1];
+  const rows = M.vars.map((v, j) => ({ v, dz: Math.abs(A[j] - B[j]), d: M.types[st.a - 1].means[v] - M.types[st.b - 1].means[v] }))
+    .sort((p, q) => p.dz - q.dz);
+  const lbl = (r) => `${r.d >= 0 ? '+' : '−'}${Math.abs(r.d).toFixed(VDEC[r.v])}${VUNIT[r.v]}`;
+  Plotly.react($('#sep'), [{ type: 'bar', orientation: 'h', x: rows.map(r => r.dz), y: rows.map(r => VNAME[r.v]),
+    marker: { color: T.bar }, width: 0.6, text: rows.map(lbl), textposition: 'outside', cliponaxis: false,
+    textfont: { color: T.ink, size: 12 },
+    hovertemplate: '%{y}: %{x:.2f} SD apart<br>A − B = %{text}<extra></extra>' }],
+    baseLayout(T, { height: 250, margin: { l: 84, r: 96, t: 4, b: 34 }, bargap: 0.3,
+      xaxis: { title: { text: 'Centre distance (SD)', font: { size: 12 } }, gridcolor: T.rule, zeroline: true, zerolinecolor: T.rule, fixedrange: true, rangemode: 'tozero' },
+      yaxis: { showgrid: false, fixedrange: true, ticks: '' } }), CFG);
+}
+
+/* ---------- rates ---------- */
+const STEP = (i) => `${MONTHS[i]}→${MONTHS[(i + 1) % 12]}`;
+function rate(i, a, b) { const v = TR.typeVolMonthly[i][a - 1]; return v > 0 ? TR.switchMonthly[i][a - 1][b - 1] / v : null; }
+function renderRates() {
+  const T = theme(), xs = MONTHS.map((_, i) => STEP(i));
+  const line = (a, b) => ({ type: 'scatter', mode: 'lines+markers', x: xs, y: xs.map((_, i) => rate(i, a, b)), name: `${a} → ${b}`,
+    line: { color: T.t[a - 1], width: 2 }, marker: { size: 7, color: T.t[a - 1], line: { color: T.surface, width: 2 } },
+    hovertemplate: `${a} → ${b}: <b>%{y:.1%}</b> of type ${a}<extra></extra>` });
+  Plotly.react($('#rates'), [line(st.a, st.b), line(st.b, st.a)], baseLayout(T, { height: 300, margin: { l: 48, r: 8, t: 30, b: 56 },
+    showlegend: true, legend: { orientation: 'h', x: 0, y: 1.12, font: { color: T.ink } }, hovermode: 'x unified',
+    xaxis: { showgrid: false, tickangle: -40, fixedrange: true, linecolor: T.rule },
+    yaxis: { tickformat: '.0%', rangemode: 'tozero', gridcolor: T.rule, zeroline: false, fixedrange: true } }), CFG);
+}
+function renderTurnover() {
+  const T = theme(), ord = order(), pos = ord.map((_, i) => i), S = TR.switchMonthly, V = TR.typeVolMonthly;
+  const z = ord.map(a => MONTHS.map((_, i) => (V[i][a - 1] > 0 ? S[i][a - 1].reduce((x, y) => x + y, 0) / V[i][a - 1] : null)));
+  const text = ord.map(a => MONTHS.map((_, i) => {
+    const row = S[i][a - 1]; let d = 0; row.forEach((v, j) => { if (v > row[d]) d = j; });
+    return `${a} · ${nm(a)}<br>${STEP(i)}: <b>${(100 * (z[ord.indexOf(a)][i] || 0)).toFixed(1)}%</b> changes type<br>mostly to ${d + 1} · ${nm(d + 1)}`;
+  }));
+  const tick = ord.map(k => `<span style="color:${T.t[k - 1]}">■</span> ${k}`);
+  const shapes = [st.a, st.b].map(k => { const y = ord.indexOf(k); return { type: 'rect', x0: -0.5, x1: 11.5, y0: y - 0.5, y1: y + 0.5, line: { color: T.ink, width: 2 } }; });
+  Plotly.react($('#turnover'), [{ type: 'heatmap', z, x: MONTHS.map((_, i) => i), y: pos, text, hovertemplate: '%{text}<extra></extra>', xgap: 1, ygap: 1,
+    zmin: 0, colorscale: T.s.map((c, i) => [i / 4, c]), colorbar: { thickness: 8, len: 0.85, outlinewidth: 0, tickformat: '.0%', tickfont: { color: T.muted } } }],
+    baseLayout(T, { height: 300, margin: { l: 46, r: 8, t: 8, b: 56 }, shapes,
+      xaxis: { tickvals: MONTHS.map((_, i) => i), ticktext: MONTHS.map((_, i) => STEP(i)), tickangle: -40, showgrid: false, zeroline: false, fixedrange: true },
+      yaxis: { tickvals: pos, ticktext: tick, autorange: 'reversed', showgrid: false, zeroline: false, fixedrange: true } }), CFG);
+}
+
+/* ---------- pairs table ---------- */
+let sortKey = 'border';
+function pairRows() {
+  const rows = [];
+  for (let a = 1; a <= 10; a++) for (let b = a + 1; b <= 10; b++) {
+    const border = TR.border[a - 1][b - 1], sw = TR.switch[a - 1][b - 1];
+    if (border < 1e-4 && sw < 1e-4) continue;
+    let peak = { r: -1 };
+    for (let i = 0; i < 12; i++) for (const [x, y] of [[a, b], [b, a]]) { const r = rate(i, x, y); if (r !== null && r > peak.r) peak = { r, i, x, y }; }
+    const dm = TR.depthMonth[`${a}-${b}`];
+    let depth = null;
+    if (dm) { let best = -1; dm.forEach((row, k) => { const v = row.reduce((p, q) => p + q, 0); if (v > best) { best = v; depth = M.allDepths[k]; } }); }
+    const A = TR.centroidsZ[a - 1], B = TR.centroidsZ[b - 1];
+    let sep = null; M.vars.forEach((v, j) => { const dz = Math.abs(A[j] - B[j]); if (!sep || dz > sep.dz) sep = { v, dz }; });
+    rows.push({ a, b, border, sw, peak, depth, sep });
+  }
+  const key = { border: r => r.border, sw: r => r.sw, peak: r => r.peak.r }[sortKey];
+  return rows.sort((p, q) => key(q) - key(p));
+}
+function renderTable() {
+  const T = theme(), tb = $('#pairTable'); tb.textContent = '';
+  const head = tb.createTHead().insertRow();
+  const cols = [['#'], ['Pair'], ['Types'], ['Transition zone', 'border'], ['Seasonal switches', 'sw'], ['Peak monthly rate', 'peak'], ['Front depth'], ['Largest difference']];
+  for (const [label, key] of cols) {
+    const th = document.createElement('th');
+    if (key) { const b = document.createElement('button'); b.type = 'button'; b.textContent = label; b.setAttribute('aria-pressed', String(sortKey === key));
+      b.addEventListener('click', (e) => { e.stopPropagation(); sortKey = key; renderTable(); }); th.appendChild(b); }
+    else th.textContent = label;
+    head.appendChild(th);
+  }
+  const body = tb.createTBody();
+  pairRows().forEach((r, i) => {
+    const tr = body.insertRow(); tr.tabIndex = 0;
+    tr.setAttribute('aria-selected', String(Math.min(st.a, st.b) === r.a && Math.max(st.a, st.b) === r.b));
+    tr.insertCell().textContent = i + 1;
+    const pc = tr.insertCell();
+    for (const [k, sep] of [[r.a, ' ↔ '], [r.b, '']]) { const sw = document.createElement('i'); sw.className = 'sw'; sw.style.background = `var(--t${k})`; pc.append(sw, document.createTextNode(k + sep)); }
+    const nc = tr.insertCell(); nc.className = 'names'; nc.textContent = `${nm(r.a)} / ${nm(r.b)}`;
+    tr.insertCell().textContent = pct(r.border, 2);
+    tr.insertCell().textContent = pct(r.sw, 2);
+    tr.insertCell().textContent = `${(100 * r.peak.r).toFixed(1)}% · ${r.peak.x}→${r.peak.y}, ${STEP(r.peak.i)}`;
+    tr.insertCell().textContent = r.depth === null ? '—' : `${r.depth} m`;
+    tr.insertCell().textContent = `${VNAME[r.sep.v]} (${r.sep.dz.toFixed(1)} SD)`;
+    tr.addEventListener('click', () => { setPair(r.a, r.b); $('#pairPanel').scrollIntoView({ behavior: reduceMotion ? 'auto' : 'smooth', block: 'start' }); });
+    tr.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setPair(r.a, r.b); } });
+  });
+}
+
+/* ---------- state ---------- */
+function setHash() { try { history.replaceState(null, '', st.mode === 'all' ? '#all' : `#pair-${st.a}-${st.b}`); } catch (e) { /* optional */ } }
+function nearestMapDepth(d) { let b = 0; M.mapDepths.forEach((x, i) => { if (Math.abs(x - d) < Math.abs(M.mapDepths[b] - d)) b = i; }); return b; }
+function frontDepth() {
+  const z = TR.depthMonth[pairKey()]; if (!z) return M.types[st.a - 1].medianDepth;
+  let best = 0, bv = -1; M.mapDepths.forEach((d) => { const i = M.allDepths.indexOf(d); const v = z[i].reduce((s, x) => s + x, 0); if (v > bv) { bv = v; best = d; } });
+  return best;
+}
+function setPair(a, b) {
+  if (a === b) return;
+  st.a = a; st.b = b; st.mode = 'pair'; st.zi = nearestMapDepth(frontDepth());
+  setHash(); renderAll();
+}
+function renderAll() {
+  if (!M) return;
+  renderMatrix($('#mBorder'), TR.border, 'of volume'); renderMatrix($('#mSwitch'), TR.switch, 'of steps');
+  renderPair(); renderMap(); renderDM(); renderSep(); renderRates(); renderTurnover(); renderTable();
+}
+function setMonth(m) { st.mon = (m + 12) % 12; renderMap(); renderDM(); }
+function togglePlay() {
+  const b = $('#playBtn');
+  if (st.timer) { clearInterval(st.timer); st.timer = null; b.textContent = 'Play'; b.setAttribute('aria-label', 'Play months'); return; }
+  b.textContent = 'Pause'; b.setAttribute('aria-label', 'Pause months');
+  st.timer = setInterval(() => setMonth(st.mon + 1), reduceMotion ? 1600 : 800);
+}
+function fromHash() {
+  if (location.hash === '#all') return { mode: 'all' };
+  const m = /^#pair-(\d+)-(\d+)$/.exec(location.hash);
+  if (m) { const a = +m[1], b = +m[2]; if (a >= 1 && a <= 10 && b >= 1 && b <= 10 && a !== b) return { mode: 'pair', a, b }; }
+  return null;
+}
+async function loadMaps() {
+  const b64 = (window.EXPLORER_MAPS_B64 || await (await fetch('data/maps.b64.txt')).text()).trim();
+  const bin = atob(b64), buf = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) buf[i] = bin.charCodeAt(i);
+  let raw = buf;
+  if (buf[0] === 0x1f && buf[1] === 0x8b) {
+    const ds = new Blob([buf]).stream().pipeThrough(new DecompressionStream('gzip'));
+    raw = new Uint8Array(await new Response(ds).arrayBuffer());
+  }
+  return new Uint16Array(raw.buffer, raw.byteOffset, raw.byteLength / 2);
+}
+async function init() {
+  try {
+    const [meta, maps] = await Promise.all([window.EXPLORER_META || fetch('data/explorer.json').then(r => r.json()), loadMaps()]);
+    M = meta; MAPS = maps; TR = M.transitions;
+    for (const id of ['#selA', '#selB']) {
+      const s = $(id); M.types.forEach(t => { const o = document.createElement('option'); o.value = t.id; o.textContent = `${t.id} · ${t.name}`; s.appendChild(o); });
+    }
+    buildDepths();
+    const h = fromHash();
+    if (h && h.mode === 'pair') { st.a = h.a; st.b = h.b; }
+    st.zi = nearestMapDepth(frontDepth());
+    if (h && h.mode === 'all') st.mode = 'all';
+    $('#status').textContent = M.source + '.';
+    renderAll();
+    bindMatrix($('#mBorder')); bindMatrix($('#mSwitch'));
+    $('#map').on('plotly_hover', mapHover);
+    $('#map').on('plotly_unhover', () => { $('#tip').hidden = true; });
+    $('#dm').on('plotly_click', (e) => { const p = e.points[0]; st.mon = p.x - 1; st.zi = nearestMapDepth(p.y); renderMap(); renderDM(); });
+  } catch (err) {
+    $('#status').textContent = 'The data files did not load (' + err.message + '). Run scripts/build_types_explorer.py to create them.';
+  }
+}
+$('#playBtn').addEventListener('click', togglePlay);
+$('#monthSlider').addEventListener('input', (e) => setMonth(+e.target.value));
+$('#swToggle').addEventListener('change', (e) => { st.sw = e.target.checked; renderMap(); });
+$('#modePair').addEventListener('click', () => { st.mode = 'pair'; setHash(); renderMap(); });
+$('#modeAll').addEventListener('click', () => { st.mode = 'all'; setHash(); renderMap(); });
+$('#selA').addEventListener('change', (e) => { const v = +e.target.value; if (v === st.b) { st.b = st.a; } setPair(v, st.b); });
+$('#selB').addEventListener('change', (e) => { const v = +e.target.value; if (v === st.a) { st.a = st.b; } setPair(st.a, v); });
+window.addEventListener('hashchange', () => { const h = fromHash(); if (!h) return; if (h.mode === 'all') { st.mode = 'all'; renderMap(); } else setPair(h.a, h.b); });
+let rz; window.addEventListener('resize', () => { clearTimeout(rz); rz = setTimeout(() => { if (M) renderMap(); }, 150); });
+window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', renderAll);
+new MutationObserver(renderAll).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+init();
+})();
+</script>
+</body>
+</html>

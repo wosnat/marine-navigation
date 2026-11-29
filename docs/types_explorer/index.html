@@ -35,6 +35,9 @@ h1, h2, h3 { font-family: var(--display); margin: 0; text-wrap: balance; }
 h1 { font-size: 30px; font-weight: 600; }
 h2 { font-size: 26px; font-weight: 600; }
 h3 { font-size: 15px; font-weight: 600; }
+.tabs { display: flex; gap: 4px; margin-bottom: 10px; }
+.tabs a { font: 600 13px var(--text); color: var(--muted); text-decoration: none; padding: 5px 12px; border-radius: 999px; border: 1px solid var(--rule); background: var(--surface); }
+.tabs a[aria-current="page"] { color: var(--surface); background: var(--ink); border-color: var(--ink); }
 .lede { color: var(--muted); max-width: 72ch; margin: 4px 0 0; }
 .label { font-size: 12px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
 .num { font-variant-numeric: tabular-nums; }
@@ -115,6 +118,7 @@ tbody tr[aria-selected="true"] td { font-weight: 600; }
 
 <div class="wrap">
   <header>
+    <nav class="tabs" aria-label="Pages"><a href="index.html" aria-current="page">Types</a><a href="transitions.html">Transitions</a></nav>
     <h1>Upper-ocean water types</h1>
     <p class="lede">Ten k-means water types from WOA23 monthly 1° climatologies (T, S, AOU, NO₃, PO₄, SiO₄), 0–800 m. Pick a type to see how its properties compare with the other nine and where it sits through the year.</p>
   </header>
