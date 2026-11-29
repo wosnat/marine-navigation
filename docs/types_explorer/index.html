@@ -80,6 +80,11 @@ h3 { font-size: 15px; font-weight: 600; }
   font: 600 13px var(--text); padding: 5px 12px; cursor: pointer; min-width: 68px; }
 .play input[type=range] { width: 180px; accent-color: var(--ink); }
 .month { font: 600 15px var(--display); min-width: 34px; }
+select { font: 500 13px var(--text); color: var(--ink); background: var(--surface); border: 1px solid var(--rule); border-radius: 8px; padding: 4px 8px; max-width: 100%; }
+.about { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 8px 18px; margin: 0; font-size: 13.5px; }
+.about dt { font-weight: 600; }
+.about dd { margin: 0; color: var(--muted); max-width: 95ch; }
+@media (max-width: 540px) { .about { grid-template-columns: minmax(0, 1fr); } }
 .toggle { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; cursor: pointer; }
 #map { width: 100%; }
 .key { display: flex; flex-wrap: wrap; gap: 6px 16px; font-size: 12px; color: var(--muted); margin-top: 6px; }
@@ -142,6 +147,7 @@ tbody tr[aria-selected="true"] td { font-weight: 600; }
         </div>
         <label class="toggle"><input type="checkbox" id="blToggle"> Mark transition zones</label>
         <label class="toggle"><input type="checkbox" id="isoToggle"> This type only</label>
+        <label class="toggle"><input type="checkbox" id="fadeToggle"> Fade poorly observed cells</label>
       </div>
       <div id="map" role="img" aria-label="World map of the selected water type"></div>
       <div class="key" id="mapKey"></div>
@@ -153,6 +159,18 @@ tbody tr[aria-selected="true"] td { font-weight: 600; }
       <div id="dm"></div>
     </section>
   </div>
+
+  <section class="panel">
+    <div class="panel-head">
+      <h2 style="font-size:18px">Vertical section</h2>
+      <span class="hint">Latitude × depth along one meridian, all 43 levels. Uses the map's month and options; the dashed line on the map marks it.</span>
+    </div>
+    <div class="controls">
+      <div class="seg" id="secPresets" role="group" aria-label="Section presets"></div>
+      <label class="toggle" for="secLon">Longitude</label><select id="secLon"></select>
+    </div>
+    <div id="section" role="img" aria-label="Vertical section of water types"></div>
+  </section>
 
   <div class="lower">
     <section class="panel">
@@ -176,6 +194,20 @@ tbody tr[aria-selected="true"] td { font-weight: 600; }
     <div class="tablewrap"><table id="table"></table></div>
   </section>
 
+  <section class="panel">
+    <h2 style="font-size:18px; margin-bottom:10px">About the data</h2>
+    <dl class="about">
+      <dt>Source</dt><dd>World Ocean Atlas 2023 (NOAA NCEI) monthly 1° objective-analysis climatologies. Temperature and salinity average the decadal climatologies of 1955–2022; AOU, nitrate, phosphate and silicate use all available years. Locarnini et al. 2024; Reagan et al. 2024; Garcia et al. 2024.</dd>
+      <dt>Coverage</dt><dd>0–800 m (the monthly nutrient fields end at 800 m), 43 standard depth levels, 12 climatological months: 20.2 million voxels (1° cell × level × month), shelves and marginal seas included.</dd>
+      <dt>Climatology</dt><dd>Each value is a long-term monthly mean. There is no year-to-year variability, and the objective analysis smooths sharp fronts over a few hundred kilometres.</dd>
+      <dt>Observations</dt><dd>In a given month about 90% of the ocean area has a temperature or salinity observation, 14–25% has AOU and 4–12% has nutrients; the rest of the field is interpolated from neighbouring cells.</dd>
+      <dt>Reliability</dt><dd>Per voxel: the mean over the six variables of min(1, ln(1 + n) / ln 11), where n is the number of observations in the 3 × 3-cell neighbourhood at that level and month. 1 means every variable has 10 or more observations nearby; about 0.33 means only temperature and salinity do. “Well observed” here is reliability ≥ 0.4, which holds for 52% of the volume. In sensitivity tests the types and the contribution of each variable were the same in well and poorly observed voxels.</dd>
+      <dt>Method</dt><dd>k-means on T, S, AOU, NO₃, PO₄ and SiO₄, each z-scored with volume-weighted mean and SD; fitted on one million voxels sampled in proportion to volume (cos latitude × layer thickness), then every voxel assigned; fixed seed. k = 10 was the most reproducible choice between 4 and 20 (mean adjusted Rand index 0.95 over 10 refits, against 0.73–0.85 for other k).</dd>
+      <dt>Transition zones</dt><dd>Voxels whose second-nearest type centre is less than about 11% farther than their own (margin 1 − d₁/d₂ below 0.1): about 10% of the volume.</dd>
+      <dt>Names</dt><dd>Provisional, assigned from each type's properties and geography; they are not formal water-mass definitions.</dd>
+    </dl>
+  </section>
+
   <p class="status" id="status">Loading data…</p>
 </div>
 <div id="tip" hidden></div>
@@ -184,6 +216,7 @@ tbody tr[aria-selected="true"] td { font-weight: 600; }
 <!-- Local copies of the data for opening this file from disk; the published page fetches the .json/.txt files instead. -->
 <script src="data/explorer.js"></script>
 <script src="data/maps.js"></script>
+<script src="data/sections.js"></script>
 <script>
 (() => {
 const MONTHS = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
@@ -191,8 +224,9 @@ const VARS = ['T','S','AOU','NO3','PO4','SiO4','depth','lat'];
 const VLABEL = {T:'Temperature (°C)', S:'Salinity', AOU:'AOU (µmol/kg)', NO3:'Nitrate (µmol/kg)', PO4:'Phosphate (µmol/kg)', SiO4:'Silicate (µmol/kg)', depth:'Depth (m)', lat:'Latitude'};
 const XAX = { depth: { tickvals: [0, 200, 400, 600, 800], tickangle: 0 }, lat: { tickvals: [-60, 0, 60], ticktext: ['60°S', 'Eq', '60°N'], tickangle: 0 } };
 const NLAT = 180, NLON = 360, NCELL = NLAT * NLON;
-const st = { sel: 1, zi: 0, mon: 0, bl: false, iso: false, timer: null };
-let M = null, MAPS = null, TSNAMES = null;
+const st = { sel: 1, zi: 0, mon: 0, bl: false, iso: false, fade: false, li: 15, timer: null };
+let M = null, MAPS = null, SECT = null, TSNAMES = null;
+const NDEP = 43;
 const $ = (s) => document.querySelector(s);
 const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
@@ -258,7 +292,7 @@ function renderSummary() {
   left.append(lab, nm, nb);
   const facts = document.createElement('div'); facts.className = 'facts';
   const F = [[pct(t.volume, 1), 'of 0–800 m volume'], [t.medianDepth + ' m', 'median depth'], [t.meanAbsLat + '°', 'mean |latitude|'],
-    [pct(t.borderline, 1), 'in transition zones'],
+    [pct(t.borderline, 1), 'in transition zones'], [pct(t.wellObserved), 'well observed (reliability ≥ 0.4)'],
     ...[['T', 1, 'temperature, °C'], ['S', 2, 'salinity'], ['AOU', 0, 'AOU, µmol/kg'], ['NO3', 1, 'nitrate, µmol/kg'], ['PO4', 2, 'phosphate, µmol/kg'], ['SiO4', 1, 'silicate, µmol/kg']]
       .map(([v, d, k]) => [`${t.means[v].toFixed(d)} ± ${t.sd[v].toFixed(d)}`, k])];
   for (const [v, k] of F) { const d = document.createElement('div'); d.className = 'fact'; const a = document.createElement('div'); a.className = 'v'; a.textContent = v; const b = document.createElement('div'); b.className = 'k'; b.textContent = k; d.append(a, b); facts.appendChild(d); }
@@ -275,22 +309,27 @@ function buildDepthButtons() {
     b.addEventListener('click', () => { st.zi = i; renderMap(); renderDM(); }); g.appendChild(b); });
 }
 function mapScale(T) {
-  const cols = [...T.t, ...T.t.map(c => mix(c, T.other, T.tint)), T.other, T.mark];
+  const cols = [...T.t, ...T.t.map(c => mix(c, T.other, T.tint)), T.other, T.mark, mix(T.t[st.sel - 1], T.other, 0.38)];
   const n = cols.length, cs = [];
   cols.forEach((c, i) => { cs.push([i / n, c]); cs.push([(i + 1) / n, c]); });
   return { cs, zmin: 0.5, zmax: n + 0.5 };
+}
+// colour code of one cell: 1-10 selected type, 11-20 other types (tints), 21 neutral water,
+// 22 transition zone mark, 23 selected type but poorly observed; null = land
+function cellVal(v) {
+  const k = v & 15;
+  if (!k) return null;
+  const b = (v >> 8) & 1, k2 = (v >> 4) & 15, low = st.fade && ((v >> 9) & 15) < 4;
+  if (st.bl && b && (k === st.sel || k2 === st.sel)) return 22;
+  if (k === st.sel) return low ? 23 : k;
+  return (st.iso || low) ? 21 : 10 + k;
 }
 function mapZ() {
   const off = (st.zi * 12 + st.mon) * NCELL, z = new Array(NLAT);
   for (let r = 0; r < NLAT; r++) {
     const row = new Array(NLON);
     for (let c = 0; c < NLON; c++) {
-      const v = MAPS[off + r * NLON + c], k = v & 15;
-      if (!k) { row[c] = null; continue; }
-      const b = v >> 8, k2 = (v >> 4) & 15;
-      if (st.bl && b && (k === st.sel || k2 === st.sel)) row[c] = 22;
-      else if (k === st.sel) row[c] = k;
-      else row[c] = st.iso ? 21 : 10 + k;
+      row[c] = cellVal(MAPS[off + r * NLON + c]);
     }
     z[r] = row;
   }
@@ -302,7 +341,9 @@ function renderMap() {
   const trace = { type: 'heatmap', z: mapZ(), x: M.lon, y: M.lat, colorscale: sc.cs, zmin: sc.zmin, zmax: sc.zmax,
     showscale: false, hoverinfo: 'none', zsmooth: false };
   const ax = { showgrid: false, zeroline: false, linecolor: T.rule, tickcolor: T.rule, ticksuffix: '°', fixedrange: true };
+  const slon = M.sectionLons[st.li];
   Plotly.react(el, [trace], baseLayout(T, { height: h, margin: { l: 36, r: 6, t: 4, b: 26 }, plot_bgcolor: T.land,
+    shapes: [{ type: 'line', x0: slon, x1: slon, y0: -80, y1: 90, line: { color: T.ink, width: 1.5, dash: 'dash' } }],
     xaxis: Object.assign({ range: [-180, 180], tickvals: [-120, -60, 0, 60, 120] }, ax),
     yaxis: Object.assign({ range: [-80, 90], tickvals: [-60, -30, 0, 30, 60], scaleanchor: 'x' }, ax) }), CFG);
   document.querySelectorAll('#depths button').forEach(b => b.setAttribute('aria-pressed', String(+b.dataset.i === st.zi)));
@@ -311,25 +352,69 @@ function renderMap() {
   const key = $('#mapKey'); key.textContent = '';
   const items = [[`var(--t${st.sel})`, `Type ${st.sel}`], [st.iso ? 'var(--other)' : `linear-gradient(90deg, ${[0, 3, 6, 8].map(j => mix(T.t[j], T.other, T.tint)).join(', ')})`, st.iso ? 'Other types' : 'Other types, faint family tints'], ['var(--land)', 'Land or below the sea floor']];
   if (st.bl) items.splice(1, 0, ['var(--mark)', `Transition zone with type ${st.sel} (margin < 0.1)`]);
+  if (st.fade) items.splice(1, 0, [mix(T.t[st.sel - 1], T.other, 0.38), `Type ${st.sel}, poorly observed (reliability < 0.4); other poorly observed cells plain`]);
   for (const [c, t] of items) { const s = document.createElement('span'); const i = document.createElement('i'); i.style.background = c; s.append(i, document.createTextNode(t)); key.appendChild(s); }
+}
+function showTip(ev, v, lat, lon, depth) {
+  const k = v & 15, tip = $('#tip'); tip.textContent = '';
+  const b = document.createElement('div'); b.className = 't';
+  const a = document.createElement('div'); a.className = 's';
+  a.textContent = `${Math.abs(lat).toFixed(1)}°${lat >= 0 ? 'N' : 'S'}, ${Math.abs(lon).toFixed(1)}°${lon >= 0 ? 'E' : 'W'} · ${depth} m · ${MONTHS[st.mon]}`;
+  if (!k) { b.textContent = 'Land or no data'; tip.append(b, a); placeTip(ev); return; }
+  b.textContent = `Type ${k} · ${typeName(k)}`;
+  const k2 = (v >> 4) & 15, bl = (v >> 8) & 1, q = (v >> 9) & 15;
+  const c2 = document.createElement('div'); c2.className = 's';
+  c2.textContent = `Second nearest: ${k2} · ${typeName(k2)}${bl ? ' (transition zone)' : ''}`;
+  const c3 = document.createElement('div'); c3.className = 's';
+  c3.textContent = `Reliability ${(q / 10).toFixed(1)}–${((q + 1) / 10).toFixed(1)}${q < 4 ? ' (poorly observed)' : ''}`;
+  tip.append(b, a, c2, c3); placeTip(ev);
 }
 function mapHover(e) {
   const p = e.points && e.points[0]; if (!p) return;
-  const [r, c] = p.pointNumber, v = MAPS[(st.zi * 12 + st.mon) * NCELL + r * NLON + c], k = v & 15, tip = $('#tip');
-  tip.textContent = '';
-  const a = document.createElement('div'); a.className = 's';
-  const lat = M.lat[r], lon = M.lon[c];
-  a.textContent = `${Math.abs(lat).toFixed(1)}°${lat >= 0 ? 'N' : 'S'}, ${Math.abs(lon).toFixed(1)}°${lon >= 0 ? 'E' : 'W'} · ${M.mapDepths[st.zi]} m · ${MONTHS[st.mon]}`;
-  const b = document.createElement('div'); b.className = 't';
-  if (!k) b.textContent = 'Land or no data';
-  else {
-    b.textContent = `Type ${k} · ${typeName(k)}`;
-    const k2 = (v >> 4) & 15, bl = v >> 8;
-    const c2 = document.createElement('div'); c2.className = 's';
-    c2.textContent = `Second nearest: ${k2} · ${typeName(k2)}${bl ? ' (transition zone)' : ''}`;
-    tip.append(b, a, c2); placeTip(e.event); return;
+  const [r, c] = p.pointNumber;
+  showTip(e.event, MAPS[(st.zi * 12 + st.mon) * NCELL + r * NLON + c], M.lat[r], M.lon[c], M.mapDepths[st.zi]);
+}
+
+/* ---------- vertical section ---------- */
+const PRESETS = [['Atlantic', -25.5], ['Indian', 64.5], ['Pacific', -155.5]];
+function lonLabel(x) { return `${Math.abs(x).toFixed(1)}°${x >= 0 ? 'E' : 'W'}`; }
+function buildSection() {
+  const sel = $('#secLon'); sel.textContent = '';
+  M.sectionLons.forEach((x, i) => { const o = document.createElement('option'); o.value = i; o.textContent = lonLabel(x); sel.appendChild(o); });
+  sel.addEventListener('change', (e) => { st.li = +e.target.value; renderMap(); renderSection(); });
+  const g = $('#secPresets'); g.textContent = '';
+  for (const [name, x] of PRESETS) {
+    const b = document.createElement('button'); b.type = 'button'; b.textContent = `${name} ${lonLabel(x)}`; b.dataset.i = M.sectionLons.indexOf(x);
+    b.addEventListener('click', () => { st.li = +b.dataset.i; renderMap(); renderSection(); }); g.appendChild(b);
   }
-  tip.append(b, a); placeTip(e.event);
+}
+const LAT_SN = () => M.lat.slice().reverse();
+function sectCell(li, m, d, j) { return SECT[((li * 12 + m) * NDEP + d) * NLAT + j]; }
+function bestSectionFor(test) {
+  let best = st.li, bv = -1;
+  for (let li = 0; li < M.sectionLons.length; li++) {
+    let n = 0; const base = li * 12 * NDEP * NLAT;
+    for (let i = 0; i < 12 * NDEP * NLAT; i++) if (test(SECT[base + i])) n++;
+    if (n > bv) { bv = n; best = li; }
+  }
+  return best;
+}
+function renderSection() {
+  const T = theme(), sc = mapScale(T), el = $('#section');
+  const z = M.allDepths.map((_, d) => { const row = new Array(NLAT); for (let j = 0; j < NLAT; j++) row[j] = cellVal(sectCell(st.li, st.mon, d, j)); return row; });
+  const w = el.clientWidth || 900;
+  Plotly.react(el, [{ type: 'heatmap', z, x: LAT_SN(), y: M.allDepths, colorscale: sc.cs, zmin: sc.zmin, zmax: sc.zmax, showscale: false, hoverinfo: 'none', zsmooth: false }],
+    baseLayout(T, { height: Math.max(240, Math.min(380, Math.round(w * 0.3))), margin: { l: 48, r: 8, t: 4, b: 34 }, plot_bgcolor: T.land,
+      xaxis: { range: [-80, 90], tickvals: [-60, -30, 0, 30, 60], ticktext: ['60°S', '30°S', 'Eq', '30°N', '60°N'], showgrid: false, zeroline: false, fixedrange: true, linecolor: T.rule },
+      yaxis: { range: [800, 0], title: { text: 'Depth (m)', font: { size: 12 } }, showgrid: false, zeroline: false, fixedrange: true } }), CFG);
+  $('#secLon').value = st.li;
+  document.querySelectorAll('#secPresets button').forEach(b => b.setAttribute('aria-pressed', String(+b.dataset.i === st.li)));
+  el.setAttribute('aria-label', `Vertical section at ${lonLabel(M.sectionLons[st.li])}, ${MONTHS[st.mon]}`);
+}
+function sectionHover(e) {
+  const p = e.points && e.points[0]; if (!p) return;
+  const [d, j] = p.pointNumber;
+  showTip(e.event, sectCell(st.li, st.mon, d, j), LAT_SN()[j], M.sectionLons[st.li], M.allDepths[d]);
 }
 function placeTip(ev) {
   const tip = $('#tip'); tip.hidden = false;
@@ -407,11 +492,12 @@ function renderTS() {
 function nearestMapDepth(d) { let b = 0; M.mapDepths.forEach((x, i) => { if (Math.abs(x - d) < Math.abs(M.mapDepths[b] - d)) b = i; }); return b; }
 function select(k) {
   st.sel = k; st.zi = nearestMapDepth(M.types[k - 1].medianDepth);
+  st.li = bestSectionFor(v => (v & 15) === k);
   try { history.replaceState(null, '', '#type-' + k); } catch (e) { /* hash optional */ }
-  renderSummary(); renderMap(); renderDM(); renderDists(); renderTS();
+  renderSummary(); renderMap(); renderDM(); renderSection(); renderDists(); renderTS();
 }
-function renderAll() { if (!M) return; renderSummary(); renderMap(); renderDM(); renderDists(); renderTS(); }
-function setMonth(m) { st.mon = (m + 12) % 12; renderMap(); renderDM(); }
+function renderAll() { if (!M) return; renderSummary(); renderMap(); renderDM(); renderSection(); renderDists(); renderTS(); }
+function setMonth(m) { st.mon = (m + 12) % 12; renderMap(); renderDM(); renderSection(); }
 function togglePlay() {
   const b = $('#playBtn');
   if (st.timer) { clearInterval(st.timer); st.timer = null; b.textContent = 'Play'; b.setAttribute('aria-label', 'Play months'); return; }
@@ -420,8 +506,8 @@ function togglePlay() {
 }
 function fromHash() { const m = /^#type-(\d+)$/.exec(location.hash); const k = m ? +m[1] : 0; return k >= 1 && k <= 10 ? k : 0; }
 
-async function loadMaps() {
-  const b64 = (window.EXPLORER_MAPS_B64 || await (await fetch('data/maps.b64.txt')).text()).trim();
+async function loadCodes(global, url) {
+  const b64 = (window[global] || await (await fetch(url)).text()).trim();
   const bin = atob(b64), buf = new Uint8Array(bin.length);
   for (let i = 0; i < bin.length; i++) buf[i] = bin.charCodeAt(i);
   let raw = buf;
@@ -434,15 +520,19 @@ async function loadMaps() {
 
 async function init() {
   try {
-    const [meta, maps] = await Promise.all([(window.EXPLORER_META || fetch('data/explorer.json').then(r => r.json())), loadMaps()]);
-    M = meta; MAPS = maps;
+    const [meta, maps, sect] = await Promise.all([(window.EXPLORER_META || fetch('data/explorer.json').then(r => r.json())),
+      loadCodes('EXPLORER_MAPS_B64', 'data/maps.b64.txt'), loadCodes('EXPLORER_SECT_B64', 'data/sections.b64.txt')]);
+    M = meta; MAPS = maps; SECT = sect;
     TSNAMES = M.ts.type.map(k => `${k} · ${M.types[k - 1].name}`);
-    buildPicker(); buildTable(); buildDepthButtons(); buildDists();
+    buildPicker(); buildTable(); buildDepthButtons(); buildDists(); buildSection();
     st.sel = fromHash() || 1; st.zi = nearestMapDepth(M.types[st.sel - 1].medianDepth);
+    st.li = bestSectionFor(v => (v & 15) === st.sel);
     $('#status').textContent = M.source + '. Map depths: ' + M.mapDepths.join(', ') + ' m.';
     renderAll();
     $('#map').on('plotly_hover', mapHover);
     $('#map').on('plotly_unhover', () => { $('#tip').hidden = true; });
+    $('#section').on('plotly_hover', sectionHover);
+    $('#section').on('plotly_unhover', () => { $('#tip').hidden = true; });
     $('#dm').on('plotly_click', (e) => {
       const p = e.points[0]; st.mon = p.x - 1;
       let best = 0; M.mapDepths.forEach((d, i) => { if (Math.abs(d - p.y) < Math.abs(M.mapDepths[best] - p.y)) best = i; });
@@ -455,10 +545,11 @@ async function init() {
 
 $('#playBtn').addEventListener('click', togglePlay);
 $('#monthSlider').addEventListener('input', (e) => setMonth(+e.target.value));
-$('#blToggle').addEventListener('change', (e) => { st.bl = e.target.checked; renderMap(); });
-$('#isoToggle').addEventListener('change', (e) => { st.iso = e.target.checked; renderMap(); });
+$('#blToggle').addEventListener('change', (e) => { st.bl = e.target.checked; renderMap(); renderSection(); });
+$('#isoToggle').addEventListener('change', (e) => { st.iso = e.target.checked; renderMap(); renderSection(); });
+$('#fadeToggle').addEventListener('change', (e) => { st.fade = e.target.checked; renderMap(); renderSection(); });
 window.addEventListener('hashchange', () => { const k = fromHash(); if (k && k !== st.sel) select(k); });
-let rz; window.addEventListener('resize', () => { clearTimeout(rz); rz = setTimeout(() => { if (M) renderMap(); }, 150); });
+let rz; window.addEventListener('resize', () => { clearTimeout(rz); rz = setTimeout(() => { if (M) { renderMap(); renderSection(); } }, 150); });
 window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', renderAll);
 new MutationObserver(renderAll).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
 init();

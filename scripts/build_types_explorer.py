@@ -5,9 +5,13 @@ Reads the committed type labels plus the monthly cube and writes, into
 
 * ``maps.b64.txt``: base64 text of a gzip stream (artifact pages serve no binary files).
   Uncompressed it is, per representative depth x month x lat x lon, a little-endian uint16 per cell:
-  bits 0-3 = type (0 = land / no data), bits 4-7 = second-nearest type, bit 8 = borderline.
+  bits 0-3 = type (0 = land / no data), bits 4-7 = second-nearest type, bit 8 = borderline,
+  bits 9-12 = reliability decile (floor(10 x reliability), capped at 9).
   Layout is (depth, month, lat, lon) with lat running north to south.
-* ``explorer.js`` / ``maps.js``: the same data as scripts, so the page also opens from disk.
+* ``sections.b64.txt``: the same cell code on every 10th longitude (-175.5, -165.5, ... 174.5)
+  at all 43 depth levels, layout (longitude, month, depth, lat south -> north), for the
+  vertical sections.
+* ``explorer.js`` / ``maps.js`` / ``sections.js``: the same data as scripts, so the page also opens from disk.
 * ``explorer.json``: names, families, per-type summary, volume-weighted property
   distributions, a volume-weighted T-S sample, and type area share by depth x month.
 
@@ -23,7 +27,9 @@ import json
 import numpy as np
 import pandas as pd
 
-from marine_navigation.voxels import (DIMS, TYPES_SUMMARY, VARS_C, layer_thickness,
+import xarray as xr
+
+from marine_navigation.voxels import (DIMS, SCORES_FILE, TYPES_SUMMARY, VARS_C, layer_thickness,
                                       load_cube, load_types)
 from marine_navigation.woa import PROJECT_ROOT
 
@@ -32,6 +38,8 @@ MAP_DEPTHS = [0, 50, 100, 150, 200, 300, 400, 500, 650, 800]
 N_TS = 40_000
 N_BINS = 80
 SEED = 0
+SECTION_LONS = np.arange(-175.5, 180, 10.0)
+WELL_OBSERVED = 0.4        # reliability threshold used for "well observed" in the summary
 
 NAMES = {
     1: "Tropical surface water",
@@ -134,20 +142,30 @@ def main() -> None:
     t2 = np.nan_to_num(lab["type2"].values, nan=0).astype(np.uint8)
     bl = np.nan_to_num(lab["borderline"].values, nan=0).astype(np.uint8)
 
+    rel = xr.open_dataset(SCORES_FILE)["reliability"].transpose(*DIMS).values
+    relq = np.minimum(np.floor(np.nan_to_num(rel, nan=0) * 10), 9).astype(np.uint8)
+    del rel
+    code = (typ.astype(np.uint16) | (t2.astype(np.uint16) << 4) | (bl.astype(np.uint16) << 8)
+            | (relq.astype(np.uint16) << 9))
+
+    def write_b64(name, var, arr):
+        gz = gzip.compress(np.ascontiguousarray(arr).astype("<u2").tobytes(), compresslevel=9, mtime=0)
+        b64 = base64.b64encode(gz).decode("ascii")
+        (OUT / f"{name}.b64.txt").write_text(b64)
+        # .js twin lets the pages work when opened straight from disk (file:// blocks fetch)
+        (OUT / f"{name}.js").write_text(f'window.{var}="{b64}";\n')
+
     # --- maps: representative depths, north at the top
     zi = [int(np.argmin(np.abs(depth - d))) for d in MAP_DEPTHS]
-    packed = (typ[:, zi].astype(np.uint16) | (t2[:, zi].astype(np.uint16) << 4)
-              | (bl[:, zi].astype(np.uint16) << 8))
-    packed = packed.transpose(1, 0, 2, 3)[:, :, ::-1, :]          # depth, month, lat(N->S), lon
-    gz = gzip.compress(np.ascontiguousarray(packed).astype("<u2").tobytes(), compresslevel=9, mtime=0)
-    b64 = base64.b64encode(gz).decode("ascii")
-    (OUT / "maps.b64.txt").write_text(b64)
-    # .js twins let index.html work when opened straight from disk (file:// blocks fetch)
-    (OUT / "maps.js").write_text(f'window.EXPLORER_MAPS_B64="{b64}";\n')
+    write_b64("maps", "EXPLORER_MAPS_B64", code[:, zi].transpose(1, 0, 2, 3)[:, :, ::-1, :])  # depth, month, lat N->S, lon
+    # --- sections: every 10th longitude, all depths, lat south -> north
+    li = [int(np.argmin(np.abs(lon - x))) for x in SECTION_LONS]
+    write_b64("sections", "EXPLORER_SECT_B64", code[..., li].transpose(3, 0, 1, 2))      # lon, month, depth, lat
     (OUT / "maps.bin.gz").unlink(missing_ok=True)
     cz = np.asarray(lab.attrs["centroids_zscore"], dtype=float).reshape(10, len(VARS_C))
     trans = pair_transitions(typ, t2, bl, depth, lat, cz)
-    del t2, bl, packed, gz, lab                                    # keep peak memory low
+    relq_flat = relq.ravel()
+    del t2, bl, code, lab                                          # keep peak memory low
 
     # --- voxel table with volume weights
     flat_t = typ.ravel()
@@ -157,6 +175,8 @@ def main() -> None:
     y_i = y_i.astype(np.int16)
     w = np.cos(np.deg2rad(lat))[y_i] * layer_thickness(depth)[z_i]
     t = flat_t[idx]
+    rel_t = relq_flat[idx]
+    del relq, relq_flat
     vals = {}
     for v in VARS_C:                                               # one variable in memory at a time
         vals[v] = cube[v].values.ravel()[idx].astype(np.float32)
@@ -245,6 +265,7 @@ def main() -> None:
             "borderline": round(float(r["borderline share"]), 3),
             "neighbour": int(r["main type2 (borderline)"]),
             "reliability": round(float(r["reliability"]), 2),
+            "wellObserved": round(float(w[(t == k) & (rel_t >= WELL_OBSERVED * 10)].sum() / w[t == k].sum()), 3),
         })
 
     meta = {
@@ -253,6 +274,8 @@ def main() -> None:
         "lat": lat[::-1].astype(float).tolist(), "lon": lon.astype(float).tolist(),
         "families": FAMILIES, "types": types, "dists": dists, "ts": ts, "areaShare": share,
         "vars": VARS_C, "transitions": trans,
+        "sectionLons": [float(lon[i]) for i in li], "wellObservedThreshold": WELL_OBSERVED,
+        "wellObservedAll": round(float(w[rel_t >= WELL_OBSERVED * 10].sum() / w.sum()), 3),
     }
     meta_json = json.dumps(meta, separators=(",", ":"))
     (OUT / "explorer.json").write_text(meta_json)
