@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Marine Navigation Cues</title>
+<meta name="description" content="Exploring the environmental cues marine organisms may use for navigation, starting with the World Ocean Atlas 2023.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600&family=Inter:wght@400;500;600&display=swap">
+<style>
+:root {
+  --bg: #f3f6f7; --surface: #ffffff; --ink: #13212b; --muted: #576874; --rule: #dbe2e6; --accent: #488acb;
+  --display: 'Space Grotesk', 'Segoe UI', system-ui, sans-serif;
+  --text: 'Inter', 'Segoe UI', system-ui, sans-serif;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bg: #0c1317; --surface: #121a20; --ink: #e4ecf0; --muted: #94a5b1; --rule: #25333c; --accent: #4d97de;
+  color-scheme: dark; } }
+:root[data-theme="dark"] {
+  --bg: #0c1317; --surface: #121a20; --ink: #e4ecf0; --muted: #94a5b1; --rule: #25333c; --accent: #4d97de;
+  color-scheme: dark; }
+
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--ink); font-family: var(--text); font-size: 15px; line-height: 1.55; }
+.wrap { max-width: 1080px; margin: 0 auto; padding: 48px 16px 64px; display: flex; flex-direction: column; gap: 36px; }
+h1, h2, h3 { font-family: var(--display); margin: 0; text-wrap: balance; }
+h1 { font-size: 34px; font-weight: 600; line-height: 1.15; }
+h2 { font-size: 13px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); font-family: var(--text); }
+h3 { font-size: 18px; font-weight: 600; }
+.lede { color: var(--muted); max-width: 68ch; margin: 10px 0 0; font-size: 16px; }
+section { display: flex; flex-direction: column; gap: 14px; }
+
+.cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr)); gap: 16px; }
+.card { display: flex; flex-direction: column; background: var(--surface); border: 1px solid var(--rule); border-radius: 10px;
+  overflow: hidden; color: inherit; text-decoration: none; transition: border-color .15s, transform .15s; }
+.card:hover { border-color: var(--muted); transform: translateY(-2px); }
+.card:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+.card img { display: block; width: 100%; aspect-ratio: 16 / 9; object-fit: cover; background: #fff; border-bottom: 1px solid var(--rule); }
+.card .body { padding: 14px 16px 16px; display: flex; flex-direction: column; gap: 6px; }
+.card p { margin: 0; color: var(--muted); font-size: 14px; }
+.card .go { margin-top: 4px; font-size: 13px; font-weight: 600; color: var(--accent); }
+
+footer { color: var(--muted); font-size: 13px; border-top: 1px solid var(--rule); padding-top: 16px; }
+footer a { color: inherit; }
+@media (prefers-reduced-motion: reduce) { .card { transition: none; } .card:hover { transform: none; } }
+@media (max-width: 540px) { h1 { font-size: 27px; } .wrap { padding-top: 32px; } }
+</style>
+</head>
+<body>
+<main class="wrap">
+  <header>
+    <h1>Marine navigation cues</h1>
+    <p class="lede">Which environmental signals could marine animals use to find their way across ocean basins?
+      We start with the World Ocean Atlas 2023: how temperature, salinity, oxygen and nutrients vary in space,
+      with depth and through the year, and how the upper ocean (0–800&nbsp;m) splits into distinct water types.</p>
+  </header>
+
+  <section aria-labelledby="h-types">
+    <h2 id="h-types">Water types</h2>
+    <div class="cards">
+      <a class="card" href="types_explorer/index.html">
+        <img src="assets/11_type_column_maps.png" alt="" loading="lazy">
+        <div class="body">
+          <h3>Water-type explorer</h3>
+          <p>Ten water types from temperature, salinity, AOU and nutrients: one page per type with its properties, T–S diagram, monthly maps by depth and vertical sections.</p>
+          <span class="go">Open explorer →</span>
+        </div>
+      </a>
+      <a class="card" href="types_explorer/transitions.html">
+        <img src="assets/11_switching_maps.png" alt="" loading="lazy">
+        <div class="body">
+          <h3>Type transitions</h3>
+          <p>Where and when water changes type: borders between neighbouring types and how they shift through the year.</p>
+          <span class="go">Open transitions →</span>
+        </div>
+      </a>
+    </div>
+  </section>
+
+  <section aria-labelledby="h-woa">
+    <h2 id="h-woa">The data</h2>
+    <div class="cards">
+      <a class="card" href="worldoceanatlas/index.html">
+        <img src="worldoceanatlas/figures/surface_variables.png" alt="" loading="lazy">
+        <div class="body">
+          <h3>World Ocean Atlas overview</h3>
+          <p>What the atlas contains, how it is built, how to work with the files, and a gallery of figures.</p>
+          <span class="go">Read overview →</span>
+        </div>
+      </a>
+    </div>
+  </section>
+
+  <footer>
+    Data: NOAA NCEI <a href="https://www.ncei.noaa.gov/products/world-ocean-atlas">World Ocean Atlas 2023</a>.
+    Code and notebooks: <a href="https://github.com/wosnat/marine-navigation">github.com/wosnat/marine-navigation</a>.
+  </footer>
+</main>
+</body>
+</html>

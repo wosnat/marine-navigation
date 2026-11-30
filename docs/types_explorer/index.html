@@ -1,4 +1,8 @@
+<!doctype html>
+<html lang="en">
+<head>
 <meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Upper-Ocean Water Types</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -121,9 +125,11 @@ tbody tr[aria-selected="true"] td { font-weight: 600; }
 }
 </style>
 
+</head>
+<body>
 <div class="wrap">
   <header>
-    <nav class="tabs" aria-label="Pages"><a href="index.html" aria-current="page">Types</a><a href="transitions.html">Transitions</a></nav>
+    <nav class="tabs" aria-label="Pages"><a href="../index.html">Home</a><a href="index.html" aria-current="page">Types</a><a href="transitions.html">Transitions</a></nav>
     <h1>Upper-ocean water types</h1>
     <p class="lede">Ten k-means water types from WOA23 monthly 1° climatologies (T, S, AOU, NO₃, PO₄, SiO₄), 0–800 m. Pick a type to see how its properties compare with the other nine and where it sits through the year.</p>
   </header>
@@ -555,3 +561,5 @@ new MutationObserver(renderAll).observe(document.documentElement, { attributes: 
 init();
 })();
 </script>
+</body>
+</html>
