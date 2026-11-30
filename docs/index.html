@@ -40,6 +40,15 @@ section { display: flex; flex-direction: column; gap: 14px; }
 .card p { margin: 0; color: var(--muted); font-size: 14px; }
 .card .go { margin-top: 4px; font-size: 13px; font-weight: 600; color: var(--accent); }
 
+.reports { list-style: none; margin: 0; padding: 0; background: var(--surface); border: 1px solid var(--rule); border-radius: 10px; overflow: hidden; }
+.reports li + li { border-top: 1px solid var(--rule); }
+.reports a { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 20px; padding: 14px 16px; color: inherit; text-decoration: none; }
+.reports a:hover { background: var(--bg); }
+.reports a:focus-visible { outline: 2px solid var(--ink); outline-offset: -2px; }
+.reports .date { color: var(--muted); font-size: 14px; font-variant-numeric: tabular-nums; min-width: 96px; }
+.reports .title { font-weight: 600; flex: 1; min-width: 200px; }
+.reports .kind { color: var(--accent); font-size: 13px; font-weight: 600; }
+
 footer { color: var(--muted); font-size: 13px; border-top: 1px solid var(--rule); padding-top: 16px; }
 footer a { color: inherit; }
 @media (prefers-reduced-motion: reduce) { .card { transition: none; } .card:hover { transform: none; } }
@@ -89,6 +98,17 @@ footer a { color: inherit; }
         </div>
       </a>
     </div>
+  </section>
+
+  <section aria-labelledby="h-reports">
+    <h2 id="h-reports">Status reports</h2>
+    <ul class="reports">
+      <li><a href="status-reports/2026-11-30-water-types.pdf">
+        <span class="date">30 Nov 2026</span>
+        <span class="title">Water types of the upper ocean</span>
+        <span class="kind">PDF · 11 slides</span>
+      </a></li>
+    </ul>
   </section>
 
   <footer>
