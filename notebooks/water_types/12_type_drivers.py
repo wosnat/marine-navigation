@@ -2,6 +2,11 @@
 # jupyter:
 #   jupytext:
 #     formats: py:percent,ipynb
+#     text_representation:
+#       extension: .py
+#       format_name: percent
+#       format_version: '1.3'
+#       jupytext_version: 1.19.7
 #   kernelspec:
 #     display_name: Python 3
 #     language: python
@@ -26,7 +31,7 @@ from marine_navigation import voxels as vx
 from marine_navigation.viz import SERIES, setup_style
 
 setup_style()
-FIG = vx.PROJECT_ROOT / "figures" / "woa_types"
+FIG = vx.PROJECT_ROOT / "figures" / "water_types"
 FIG.mkdir(parents=True, exist_ok=True)
 
 types_ds = vx.load_types(scores=False)   # labels only; runs from the committed file

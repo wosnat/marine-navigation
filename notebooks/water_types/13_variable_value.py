@@ -2,6 +2,11 @@
 # jupyter:
 #   jupytext:
 #     formats: py:percent,ipynb
+#     text_representation:
+#       extension: .py
+#       format_name: percent
+#       format_version: '1.3'
+#       jupytext_version: 1.19.7
 #   kernelspec:
 #     display_name: Python 3
 #     language: python
@@ -35,7 +40,7 @@ def name_lc(v):
     return v if v == "AOU" else vx.LABEL[v].lower()
 
 
-FIG = vx.PROJECT_ROOT / "figures" / "woa_types"
+FIG = vx.PROJECT_ROOT / "figures" / "water_types"
 FIG.mkdir(parents=True, exist_ok=True)
 
 

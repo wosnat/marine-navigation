@@ -2,6 +2,11 @@
 # jupyter:
 #   jupytext:
 #     formats: py:percent,ipynb
+#     text_representation:
+#       extension: .py
+#       format_name: percent
+#       format_version: '1.3'
+#       jupytext_version: 1.19.7
 #   kernelspec:
 #     display_name: Python 3
 #     language: python
@@ -71,9 +76,9 @@ from sklearn.cluster import KMeans
 from sklearn.decomposition import PCA
 from sklearn.metrics import adjusted_rand_score, silhouette_score
 
-ROOT = Path.cwd() if (Path.cwd() / "pyproject.toml").exists() else Path.cwd().parent
+from marine_navigation.woa import PROJECT_ROOT as ROOT
 CUBE = ROOT / "data" / "processed" / "woa23_monthly_1deg.nc"
-FIG = ROOT / "figures" / "woa_features"
+FIG = ROOT / "figures" / "water_types"
 FIG.mkdir(parents=True, exist_ok=True)
 RNG = np.random.default_rng(0)
 

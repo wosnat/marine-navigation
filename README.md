@@ -45,9 +45,9 @@ that clusters whole water columns (pixels) instead of voxels.
 ```
 data/raw/        downloaded source data (not tracked by git)
 data/processed/  derived datasets (not tracked, except water-type labels and summary CSVs)
-notebooks/       exploratory Jupyter notebooks
+notebooks/       Jupyter notebooks: water_types/ (done), navigation/<paper>/ (in progress)
 src/marine_navigation/  reusable analysis code
-figures/         output plots
+figures/         output plots, same split as notebooks/
 scripts/         runnable scripts (e.g. figure generation)
 docs/            HTML documentation
 ```

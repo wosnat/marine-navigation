@@ -2,6 +2,11 @@
 # jupyter:
 #   jupytext:
 #     formats: py:percent,ipynb
+#     text_representation:
+#       extension: .py
+#       format_name: percent
+#       format_version: '1.3'
+#       jupytext_version: 1.19.7
 #   kernelspec:
 #     display_name: Python 3
 #     language: python
@@ -65,7 +70,7 @@ K = 10             # number of water types
 N_FIT = 1_000_000  # voxels sampled (∝ weight) to fit centroids
 N_REF = 10         # observations in the 3x3 neighbourhood that count as fully reliable
 REL_MIN = 0.5      # threshold for the reliable_fit variant
-FIG = vx.PROJECT_ROOT / "figures" / "woa_types"
+FIG = vx.PROJECT_ROOT / "figures" / "water_types"
 FIG.mkdir(parents=True, exist_ok=True)
 
 # %%
