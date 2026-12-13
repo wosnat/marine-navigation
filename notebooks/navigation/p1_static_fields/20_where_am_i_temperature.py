@@ -90,13 +90,69 @@ for q in (0.1, 0.9):
     v = wquantile(m, a, q)
     print(f"  {int(q * 100)}th percentile: {v / 1e6:.2f} million km² ({100 * v / total:.2f}%)")
 
+# %% [markdown]
+# ## Distribution of matched area
+#
+# Left: how much of the ocean (by area) has each matched area. Right: the same as a
+# cumulative curve, i.e. the share of the ocean where temperature narrows the location
+# down to at most a given area. Both are area-weighted, so each cell counts by its true size.
+
+# %%
+fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(10, 3.6))
+bins = np.logspace(np.log10(m.min()), np.log10(m.max()), 50)
+ax1.hist(m, bins=bins, weights=100 * a / total, color=SERIES[0])
+ax1.set_xscale("log")
+ax1.set_xlabel("Matched area (km², log scale)")
+ax1.set_ylabel("Share of the ocean (%)")
+ax1.set_title("How ambiguous is a temperature reading?", loc="left")
+
+o = np.argsort(m)
+ax2.plot(m[o], 100 * np.cumsum(a[o]) / total, color=SERIES[0])
+ax2.set_xscale("log")
+ax2.set_xlabel("Matched area (km², log scale)")
+ax2.set_ylabel("Share of the ocean with at most this area (%)")
+ax2.set_ylim(0, 100)
+ax2.set_title("Cumulative", loc="left")
+
+for ax in (ax1, ax2):
+    ax.axvline(med, color=SERIES[1], lw=1.2, ls="--")
+    top = ax.secondary_xaxis("top", functions=(lambda x: 100 * x / total, lambda p: p * total / 100))
+    top.set_xlabel("% of the ocean")
+ax1.annotate(f"median {med / 1e6:.1f} M km²\n({100 * med / total:.1f}% of ocean)", (med, 0.98),
+             xycoords=("data", "axes fraction"), xytext=(6, 0), textcoords="offset points",
+             va="top", fontsize=8, color=SERIES[1])
+fig.tight_layout()
+fig.savefig(FIG / "20_matched_area_distribution.png")
+plt.show()
+
+# %% [markdown]
+# ## Distribution of temperatures
+#
+# How much ocean area has each surface temperature. The bins are 0.2 °C wide, the same width
+# as the ±0.1 °C tolerance, so a bar's height is roughly the matched area of a cell at that
+# temperature: tall bars are common temperatures (poor cues), short bars rare ones (better cues).
+
+# %%
+fig, ax = plt.subplots(figsize=(10, 3.6))
+tbins = np.arange(np.floor(t.min()), np.ceil(t.max()) + 0.2, 2 * TOL)
+ax.hist(t, bins=tbins, weights=a / 1e6, color=SERIES[0])
+ax.set_xlabel("Surface temperature (°C)")
+ax.set_ylabel("Ocean area per 0.2 °C bin (million km²)")
+ax.set_title(f"How much ocean has each surface temperature ({MONTH_NAME})", loc="left")
+sec = ax.secondary_yaxis("right", functions=(lambda y: 100 * y * 1e6 / total, lambda p: p * total / 1e8))
+sec.set_ylabel("% of the ocean")
+fig.tight_layout()
+fig.savefig(FIG / "20_temperature_distribution.png")
+plt.show()
+
 # %%
 fig = plt.figure(figsize=(9, 5))
 ax = map_axes(fig, 1, 1, 1,
               title=f"How much of the ocean has the same surface temperature as here? (±{TOL} °C, {MONTH_NAME})")
-im = show_map(ax, M, SEQ, norm=LogNorm(vmin=1e5, vmax=3e7))
-cb = fig.colorbar(im, ax=ax, orientation="horizontal", shrink=0.6, pad=0.04)
-cb.set_label("Area with the same temperature (km², log scale). Darker = more ambiguous")
+im = show_map(ax, 100 * M / total, SEQ, norm=LogNorm(vmin=0.1, vmax=3))
+cb = fig.colorbar(im, ax=ax, orientation="horizontal", shrink=0.6, pad=0.04, extend="both")
+cb.set_ticks([0.1, 0.2, 0.5, 1, 2, 3], labels=["0.1", "0.2", "0.5", "1", "2", "3"])
+cb.set_label("Share of the ocean with the same temperature (%, log scale). Darker = more ambiguous")
 fig.savefig(FIG / "20_matched_area_map.png")
 plt.show()
 
@@ -116,15 +172,61 @@ EXAMPLES = {
 fig = plt.figure(figsize=(10, 6))
 for i, (name, (lat, lon)) in enumerate(EXAMPLES.items()):
     t0 = float(T.sel(lat=lat, lon=lon, method="nearest"))
-    match = T.where(np.abs(T - t0) <= TOL)
-    frac = float(cell_area.where(np.isfinite(match)).sum() / total)
+    match = np.abs(T - t0) <= TOL                       # True where the temperature matches; False on land
+    frac = float(cell_area.where(match).sum() / total)  # matched area as a share of the ocean
     ax = map_axes(fig, 2, 2, i + 1, title=f"{name}: {t0:.1f} °C, matches {100 * frac:.2f}% of the ocean")
-    show_map(ax, xr_ones := match.notnull().where(np.isfinite(T)).where(lambda x: x > 0),
-             SEQ.with_extremes(), vmin=0, vmax=1)
+    show_map(ax, match.where(match).astype(float), SEQ, vmin=0, vmax=1)   # colour matched cells only
     ax.plot(lon, lat, marker="*", ms=12, color=SERIES[1], mec="white", mew=0.8, transform=PC, zorder=5)
 fig.suptitle(f"Cells indistinguishable from the starred location by surface temperature (±{TOL} °C, {MONTH_NAME})",
              x=0.02, ha="left", fontsize=10, fontweight="bold", color=TEXT)
 fig.savefig(FIG / "20_example_matches.png")
+plt.show()
+
+# %% [markdown]
+# ## Temperature map with the matched bands
+#
+# Top: January surface temperature, with isotherms every 2 °C. Below: the same map for each
+# example place, with the cells that match its temperature (±0.1 °C) in black. Each band is a
+# thin strip hugging one isotherm, which is why the matches wrap around the globe.
+
+# %%
+from cartopy.util import add_cyclic_point
+from matplotlib.colors import ListedColormap
+import matplotlib.patheffects as pe
+
+T_CMAP = "RdYlBu_r"
+TMIN, TMAX = -2, 30
+tc, lonc = add_cyclic_point(T.values, coord=T.lon.values)   # close the gap at 180°
+
+
+def temp_map(ax, isotherms=True):
+    im = show_map(ax, T, T_CMAP, vmin=TMIN, vmax=TMAX)
+    if isotherms:
+        cs = ax.contour(lonc, T.lat, tc, levels=np.arange(0, 30, 2), colors="k",
+                        linewidths=0.4, alpha=0.6, transform=PC, zorder=3)
+        ax.clabel(cs, levels=np.arange(0, 30, 4), fmt="%d°", fontsize=6, inline=True)
+    return im
+
+
+fig = plt.figure(figsize=(10, 11))
+gs = fig.add_gridspec(3, 2, height_ratios=[1.6, 1, 1])
+ax = map_axes(fig, gs[0, :], title=f"Surface temperature, {MONTH_NAME} (isotherms every 2 °C)")
+im = temp_map(ax)
+cb = fig.colorbar(im, ax=ax, orientation="horizontal", shrink=0.5, pad=0.03, extend="both")
+cb.set_label("°C")
+
+black = ListedColormap(["black"])
+for i, (name, (lat, lon)) in enumerate(EXAMPLES.items()):
+    t0 = float(T.sel(lat=lat, lon=lon, method="nearest"))
+    match = np.abs(T - t0) <= TOL
+    frac = float(cell_area.where(match).sum() / total)
+    ax = map_axes(fig, gs[1 + i // 2, i % 2], title=f"{name}: {t0:.1f} °C band ({100 * frac:.2f}% of ocean)")
+    temp_map(ax, isotherms=False)
+    show_map(ax, match.where(match).astype(float), black, vmin=0, vmax=1).set_zorder(3)
+    ax.plot(lon, lat, marker="*", ms=13, color="white", mec="black", mew=0.8, transform=PC, zorder=5,
+            path_effects=[pe.withStroke(linewidth=2, foreground="black")])
+fig.tight_layout()
+fig.savefig(FIG / "20_temperature_map_bands.png")
 plt.show()
 
 # %% [markdown]
