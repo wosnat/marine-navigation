@@ -1,8 +1,8 @@
-"""Combine the 72 WOA23 monthly 1° files into one compact cube for exploration.
+"""Combine the 84 WOA23 monthly 1° files into one compact cube for exploration.
 
 Keeps only the objectively analysed mean (``*_an``) and the number of
 observations (``*_dd``) for each variable, on dims (month, depth, lat, lon).
-Depth is cut at 1500 m (the monthly limit for T, S, AOU); nutrients stop at
+Depth is cut at 1500 m (the monthly limit for T, S, O2, AOU); nutrients stop at
 800 m in the monthly files and are NaN below that.
 
     uv run python scripts/download_woa_monthly.py   # first
@@ -22,6 +22,7 @@ from marine_navigation import woa
 VARS = {
     "T": ("temperature", "t"),
     "S": ("salinity", "s"),
+    "O2": ("oxygen", "o"),
     "AOU": ("AOU", "A"),
     "NO3": ("nitrate", "n"),
     "PO4": ("phosphate", "p"),
@@ -54,7 +55,7 @@ def main() -> None:
         out[f"{short}_nobs"].attrs = {"long_name": f"number of observations ({code}_dd)"}
     ds = xr.Dataset(out)
     ds.attrs = {"title": "WOA23 monthly climatology, 1 degree, 0-1500 m",
-                "spans": "T,S: decav (1955-2022); AOU, nutrients: all (1965-2022)"}
+                "spans": "T,S: decav (1955-2022); O2, AOU, nutrients: all (1965-2022)"}
     OUT.parent.mkdir(parents=True, exist_ok=True)
     enc = {v: {"zlib": True, "complevel": 4} for v in ds.data_vars}
     ds.to_netcdf(OUT, encoding=enc)

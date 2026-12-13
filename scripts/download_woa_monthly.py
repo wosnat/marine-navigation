@@ -1,7 +1,7 @@
 """Download the WOA23 monthly 1° climatologies used for the clustering exploration.
 
-Temperature and salinity use the ``decav`` span (1955-2022); AOU and nutrients
-use ``all`` (1965-2022). 6 variables x 12 months = 72 files, ~2.5 GB.
+Temperature and salinity use the ``decav`` span (1955-2022); oxygen, AOU and
+nutrients use ``all`` (1965-2022). 7 variables x 12 months = 84 files, ~2.9 GB.
 
     uv run python scripts/download_woa_monthly.py
 """
@@ -12,7 +12,7 @@ from concurrent.futures import ThreadPoolExecutor, as_completed
 
 from marine_navigation import woa
 
-VARIABLES = ["temperature", "salinity", "AOU", "nitrate", "phosphate", "silicate"]
+VARIABLES = ["temperature", "salinity", "oxygen", "AOU", "nitrate", "phosphate", "silicate"]
 MONTHS = [f"{m:02d}" for m in range(1, 13)]
 
 

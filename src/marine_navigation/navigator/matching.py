@@ -31,6 +31,48 @@ def matched_area(values: np.ndarray, areas: np.ndarray, tol, chunk: int = 2000) 
     return out
 
 
+EARTH_RADIUS_KM = 6371.0
+
+
+def _unit_vectors(lat: np.ndarray, lon: np.ndarray) -> np.ndarray:
+    la, lo = np.deg2rad(lat), np.deg2rad(lon)
+    return np.column_stack([np.cos(la) * np.cos(lo), np.cos(la) * np.sin(lo), np.sin(la)])
+
+
+def match_stats(values: np.ndarray, areas: np.ndarray, tol, lat: np.ndarray, lon: np.ndarray,
+                far_km: float = 1000.0, chunk: int = 1000) -> dict[str, np.ndarray]:
+    """Matched area plus where the matches are, for every cell.
+
+    Returns per-cell arrays:
+
+    * ``area``: matched area (same as ``matched_area``).
+    * ``error_km``: area-weighted mean great-circle distance from the cell to its matches.
+      This is the expected localisation error of a navigator that, knowing only that it is
+      somewhere among its matches, guesses one of them at random (in proportion to area).
+    * ``far_share``: share of the matched area farther than ``far_km`` away (look-alikes
+      far from home, i.e. aliasing rather than local blur).
+    * ``other_hemisphere_share``: share of the matched area across the equator.
+    """
+    X = np.atleast_2d(np.asarray(values, dtype="float64").T).T
+    X = (X / np.asarray(tol, dtype="float64")).astype("float32")
+    a = np.asarray(areas, dtype="float64")
+    xyz = _unit_vectors(np.asarray(lat), np.asarray(lon))
+    north = np.asarray(lat) > 0
+    n = len(X)
+    tot, dist, far, hemi = (np.zeros(n) for _ in range(4))
+    for s in range(0, n, chunk):
+        hit = (np.abs(X[s:s + chunk, None, :] - X[None, :, :]) <= 1).all(axis=2)
+        rows, cols = np.nonzero(hit)                      # matched pairs: (cell s+row, cell col)
+        d = EARTH_RADIUS_KM * np.arccos(np.clip((xyz[s + rows] * xyz[cols]).sum(1), -1, 1))
+        w = a[cols]
+        m = len(hit)
+        tot[s:s + m] = np.bincount(rows, weights=w, minlength=m)
+        dist[s:s + m] = np.bincount(rows, weights=w * d, minlength=m)
+        far[s:s + m] = np.bincount(rows, weights=w * (d > far_km), minlength=m)
+        hemi[s:s + m] = np.bincount(rows, weights=w * (north[s + rows] != north[cols]), minlength=m)
+    return {"area": tot, "error_km": dist / tot, "far_share": far / tot, "other_hemisphere_share": hemi / tot}
+
+
 def matches_of(values: np.ndarray, i: int, tol) -> np.ndarray:
     """Boolean mask of the cells that match cell ``i``."""
     X = np.atleast_2d(np.asarray(values, dtype="float64").T).T
