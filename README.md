@@ -21,7 +21,7 @@ from temperature, salinity, AOU, nitrate, phosphate and silicate (set C), with a
 score per voxel from the WOA observation counts.
 
 ```bash
-uv run python scripts/download_woa_monthly.py      # 72 monthly files, ~2.5 GB
+uv run python scripts/download_woa_monthly.py      # 84 monthly files, ~2.9 GB
 uv run python scripts/build_woa_monthly_cube.py    # -> data/processed/woa23_monthly_1deg.nc
 cd notebooks
 uv run jupytext --to ipynb --execute 10_make_voxel_types.py   # fits types (seeded) -> data/processed/woa23_voxel_types.nc

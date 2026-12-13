@@ -15,8 +15,9 @@ uv sync                                            # install deps (incl. dev gro
 uv add <package>                                   # add a dependency
 
 # Data pipeline (in order)
-uv run python scripts/download_woa_monthly.py      # 72 monthly WOA files, ~2.5 GB -> data/raw/woa23/
-uv run python scripts/build_woa_monthly_cube.py    # -> data/processed/woa23_monthly_1deg.nc
+uv run python scripts/download_woa_monthly.py      # 84 monthly WOA files, ~2.9 GB -> data/raw/woa23/
+uv run python scripts/build_woa_monthly_cube.py    # -> data/processed/woa23_monthly_1deg.nc (T, S, O2, AOU, nutrients)
+uv run python scripts/compute_where_am_i_monthly.py  # navigation 25/26 inputs, ~15 min on 12 cores
 
 # Run/execute a notebook (from its folder)
 cd notebooks/water_types && uv run jupytext --to ipynb --execute 10_make_voxel_types.py
@@ -31,7 +32,7 @@ uv run python scripts/make_woa_overview_figures.py # figures for docs/worldocean
 Two studies, one folder each:
 
 - `notebooks/water_types/` — the finished water-type clustering (01, 10–14), figures in `figures/water_types/`.
-- `notebooks/navigation/<paper>/` — the navigation study laid out in `docs/proposal/navigating-the-ocean.md` (what information the ocean offers a navigator: where am I / where to go / am I there yet). One subfolder per planned paper, starting with `p1_static_fields/` (notebooks numbered from 20), figures in `figures/navigation/<paper>/`.
+- `notebooks/navigation/<paper>/` — the navigation study laid out in `docs/proposal/navigating-the-ocean.md` (what information the ocean offers a navigator: where am I / where to go / am I there yet). One subfolder per planned paper, starting with `p1_static_fields/` (notebooks numbered from 20), figures in `figures/navigation/<paper>/`. p1 so far: 20 T, 21 S, 22 T+S, 23 O2, 24 T+S+O2 (all January, surface), 25 all 12 months, 26 summary stats; 25/26 read `data/processed/where_am_i_monthly{.nc,_summary.csv}` from `scripts/compute_where_am_i_monthly.py`.
 
 - Notebooks are paired `py:percent` + `ipynb`. **Edit the `.py` file**; the `.ipynb` holds executed outputs and is regenerated with `jupytext --to ipynb --execute <name>.py`. Commit both.
 - `10_make_voxel_types` is the **only** notebook that fits clusters (k-means, `K = 10`, `SEED = 0`, single-threaded so reruns are bit-identical; ~10 min, ~8 GB RAM). It writes:
@@ -49,7 +50,7 @@ Two studies, one folder each:
 - `woa.py` — WOA23 file naming/URLs, `download()` and `open_woa(variable, period, span, grid)` with caching in `data/raw/woa23/`. Defines `PROJECT_ROOT`, which all other paths derive from.
 - `voxels.py` — single source of truth for the voxel analysis: file paths (`CUBE_FILE`, `TYPES_FILE`, `SCORES_FILE`, summary CSVs), the clustering variable set `VARS_C = [T, S, AOU, NO3, PO4, SiO4]` ("set C"), `MAX_DEPTH = 800` (monthly nutrients stop there), `DIMS = (month, depth, lat, lon)`, `BORDERLINE_MARGIN`, volume/area weighting (cos(lat) × layer thickness), loaders `load_cube()` / `load_types()`, and `voxel_matrix()` (complete voxels, volume-weighted z-scores). Change constants here rather than in individual notebooks.
 - `cues/` (navigation study) — one loader per cue source (WOA, geomagnetic, bathymetry, tides, reanalyses) returning mapped fields. Placeholder for now.
-- `navigator/` (navigation study) — the ideal observer and the three task scores. Placeholder for now.
+- `navigator/` (navigation study) — the ideal observer and the three task scores. So far `matching.py`: hard-tolerance matching (`matched_area`, `match_stats` with localisation error / far share / other-hemisphere share, `matches_of`, area-weighted `wquantile`).
 - `viz.py` — shared matplotlib style (`setup_style()`), fixed categorical palette `SERIES`, colormaps `SEQ`/`DIV`, and cartopy map helpers (Robinson projection centred on −160°).
 
 Key concepts: every statistic is **volume-weighted**; each voxel has a **reliability** score derived from WOA observation counts; **borderline** voxels (margin = 1 − d(nearest)/d(second) < 0.1) are transition zones that are flagged (with `type2`, the second-nearest type), not dropped.
