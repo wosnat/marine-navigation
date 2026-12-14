@@ -24,6 +24,7 @@ import numpy as np
 import pandas as pd
 import xarray as xr
 from matplotlib.colors import LogNorm
+from matplotlib.lines import Line2D
 
 from marine_navigation import voxels as vx
 from marine_navigation.navigator.matching import wquantile
@@ -74,9 +75,11 @@ print(summary.pivot(index="set", columns="month", values="median_pct")
 # separately for fish in the north and in the south.
 
 # %%
-fig, ax = plt.subplots(figsize=(7.5, 4.2))
-for name, c in [("T", SERIES[0]), ("T + S", SERIES[1]), ("T + S + O2", SERIES[2])]:
-    for hemi, sel, ls in [("north", ds.lat > 0, "-"), ("south", ds.lat < 0, "--")]:
+fig, ax = plt.subplots(figsize=(8.5, 4.2))
+CUE_COLOURS = [("T", SERIES[0]), ("T + S", SERIES[1]), ("T + S + O2", SERIES[2])]
+HEMIS = [("north", ds.lat > 0, "-"), ("south", ds.lat < 0, "--")]
+for name, c in CUE_COLOURS:
+    for hemi, sel, ls in HEMIS:
         med = []
         for mo in range(1, 13):
             area = ds["area"].sel(set=name, month=mo).where(sel)
@@ -84,12 +87,21 @@ for name, c in [("T", SERIES[0]), ("T + S", SERIES[1]), ("T + S + O2", SERIES[2]
             w = cell_area.values[ok]
             ocean_km2 = cell_area.where(np.isfinite(ds["area"].sel(set=name, month=mo))).sum().item()
             med.append(100 * wquantile(area.values[ok], w, 0.5) / ocean_km2)
-        ax.plot(range(1, 13), med, color=c, ls=ls, marker="o", ms=3, label=f"{name}, {hemi}")
+        ax.plot(range(1, 13), med, color=c, ls=ls, marker="o", ms=3)
 ax.set_yscale("log")
+ax.set_yticks([0.2, 0.3, 0.5, 1, 1.5], labels=["0.2%", "0.3%", "0.5%", "1%", "1.5%"])
+ax.minorticks_off()
 ax.set_xticks(range(1, 13), MONTHS)
 ax.set_ylabel("Median matched area (% of the ocean, log)")
-ax.set_title("Fish in the north (solid) vs the south (dashed)", loc="left")
-ax.legend(frameon=False, fontsize=8, ncol=3)
+ax.set_title("Does the season matter? Fish in the north vs the south", loc="left")
+# Two legends: colour = which cues, line style = which hemisphere
+cue_legend = ax.legend([Line2D([], [], color=c, lw=2.5) for _, c in CUE_COLOURS],
+                       [name for name, _ in CUE_COLOURS], title="Cues", frameon=False,
+                       loc="upper left", bbox_to_anchor=(1.01, 1))
+ax.add_artist(cue_legend)
+ax.legend([Line2D([], [], color="0.3", lw=2, ls=ls) for _, _, ls in HEMIS],
+          ["Fish in the north", "Fish in the south"], title="Where the fish is", frameon=False,
+          handlelength=3, loc="upper left", bbox_to_anchor=(1.01, 0.55))
 fig.tight_layout()
 fig.savefig(FIG / "25_north_vs_south.png")
 plt.show()
